@@ -25,7 +25,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+// Supabase migró su sistema de llaves: la vieja SUPABASE_SERVICE_ROLE_KEY
+// quedó invalidada (daba "JWT issued at future" al hablar con la base de
+// datos). La nueva llega en SUPABASE_SECRET_KEYS, un JSON con la llave
+// "default" adentro; si algún día vuelve a cambiar, cae de nuevo a la vieja.
+const SERVICE_ROLE_KEY = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")["default"]
+  || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
@@ -74,7 +79,8 @@ Deno.serve(async (req) => {
 
     return responder({ success: true });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = err instanceof Error ? err.message
+      : (() => { try { return JSON.stringify(err); } catch { return String(err); } })();
     console.error("eliminar-cuenta:", message);
     return responder({ success: false, message: "No se pudo eliminar la cuenta. Intenta de nuevo o escribe a la academia." }, 500);
   }

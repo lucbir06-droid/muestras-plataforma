@@ -27,7 +27,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+// Supabase migró su sistema de llaves: la vieja SUPABASE_SERVICE_ROLE_KEY
+// quedó invalidada (daba "JWT issued at future" al hablar con la base de
+// datos). La nueva llega en SUPABASE_SECRET_KEYS, un JSON con la llave
+// "default" adentro; si algún día vuelve a cambiar, cae de nuevo a la vieja.
+const SERVICE_ROLE_KEY = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")["default"]
+  || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const APNS_KEY_P8 = Deno.env.get("APNS_KEY_P8") || "";
 const APNS_KEY_ID = Deno.env.get("APNS_KEY_ID") || "";
 const APNS_TEAM_ID = Deno.env.get("APNS_TEAM_ID") || "";
@@ -198,7 +203,8 @@ Deno.serve(async (req) => {
     const r = await enviarA(destino.userIds, destino.aviso);
     return responder({ success: true, ...r });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = err instanceof Error ? err.message
+      : (() => { try { return JSON.stringify(err); } catch { return String(err); } })();
     console.error("enviar-push:", message);
     return responder({ success: false, message }, 400);
   }

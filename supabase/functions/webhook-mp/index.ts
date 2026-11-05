@@ -19,7 +19,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+// Supabase migró su sistema de llaves: la vieja SUPABASE_SERVICE_ROLE_KEY
+// quedó invalidada (daba "JWT issued at future" al hablar con la base de
+// datos). La nueva llega en SUPABASE_SECRET_KEYS, un JSON con la llave
+// "default" adentro; si algún día vuelve a cambiar, cae de nuevo a la vieja.
+const SERVICE_ROLE_KEY = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}")["default"]
+  || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN") || "";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const FROM = "Millán Academy <notificaciones@millanacademy.com>";
@@ -113,7 +118,9 @@ Deno.serve(async (req) => {
     }
     return ok();
   } catch (err) {
-    console.error("webhook-mp:", err instanceof Error ? err.message : String(err));
+    const message = err instanceof Error ? err.message
+      : (() => { try { return JSON.stringify(err); } catch { return String(err); } })();
+    console.error("webhook-mp:", message);
     // algo falló de nuestro lado: con un 500 Mercado Pago vuelve a avisar más tarde
     return new Response("error", { status: 500 });
   }
