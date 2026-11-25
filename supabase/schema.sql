@@ -158,6 +158,24 @@ alter table public.alumnos add column if not exists periodicidad_pago text
 -- no hay webhook que lo prenda solo.
 alter table public.alumnos add column if not exists habitos_premium boolean not null default false;
 
+-- Coach IA: antes venía dentro de Hábitos Premium; ahora es su propio extra
+-- ($449 cada uno, $649 los dos). La primera vez que se crea la columna se
+-- copia Hábitos Premium, para que nadie que ya lo tenía pierda el Coach IA.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'alumnos' and column_name = 'coach_ia') then
+    alter table public.alumnos add column coach_ia boolean not null default false;
+    update public.alumnos set coach_ia = habitos_premium;
+  end if;
+end $$;
+
+-- Hasta qué día está pagado cada extra. Los pone webhook-mp cuando se paga
+-- con Mercado Pago (un mes más por pago); vacío = sin vencimiento (lo prendió
+-- el dueño a mano, ej. alumnos de prueba). Vencido cuenta como apagado.
+alter table public.alumnos add column if not exists habitos_vence date;
+alter table public.alumnos add column if not exists coach_ia_vence date;
+
 create table if not exists public.alumno_usuarios (
   alumno_id uuid not null references public.alumnos(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,

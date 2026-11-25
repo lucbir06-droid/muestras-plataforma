@@ -1,6 +1,6 @@
-import { Store, toYMD } from "./store.js?v=60";
-import { PLANES, HABITOS_PREMIUM, fmtMXN, encontrarDuracion } from "./planes.js?v=60";
-import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=60";
+import { Store, toYMD } from "./store.js?v=61";
+import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=61";
+import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=61";
 
 /* =========================================================
    Millán Academy — app (panel interno)
@@ -14,12 +14,12 @@ import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js
      alumno → lo suyo (o de sus hijos): evidencias, agenda, reportes,
               suscripción, clases de prueba
 
-   Los "?v=60" en los imports de arriba son para que el navegador de
+   Los "?v=61" en los imports de arriba son para que el navegador de
    quien visita el sitio baje siempre la versión nueva de estos
    archivos, no una guardada de antes. Cuando edites CUALQUIER .js
    (este archivo, store.js, planes.js o
    supabase-client.js), subí ese número acá y en cada lugar donde
-   aparezca "?v=60" en el proyecto (app/index.html, store.js e
+   aparezca "?v=61" en el proyecto (app/index.html, store.js e
    index.html también lo usan).
    ========================================================= */
 
@@ -84,7 +84,7 @@ function navVisible(item) {
   // En la app de iPhone, Hábitos Premium no se ofrece ni se menciona: la
   // sección solo existe para quien ya lo tiene activo (ver EN_APP_IPHONE).
   if (item.path === "/evidencias" && EN_APP_IPHONE && esAlumno() && !Store.alumnos().some((a) => a.habitosPremium)) return false;
-  if (item.path === "/coach-ia" && !coachIaDisponible()) return false;
+  if (item.path === "/coach-ia" && !coachIaEnMenu()) return false;
   return true;
 }
 
@@ -1613,26 +1613,53 @@ function HabitosStaff() {
 // lado. En la web y en Android se sigue cobrando con Mercado Pago.
 const EN_APP_IPHONE = window.Capacitor?.getPlatform?.() === "ios";
 
-function HabitosUpsell(evidencias) {
+// Los dos extras (Hábitos Premium y Coach IA): qué tiene activo cada alumno
+// de la cuenta, hasta cuándo, y los botones para pagar con Mercado Pago
+// (ver EXTRAS en planes.js). En el iPhone solo se muestra el estado.
+function ExtrasOferta() {
+  const alumnos = Store.alumnos();
+  if (!alumnos.length) return "";
+  const estado = (activo, vence) => activo
+    ? badge(vence ? `Activo hasta el ${fmtDateLong(vence)}` : "Activo", "ok")
+    : badge("No activo", "muted");
+  const boton = (a, id, texto, principal) => `
+    <button type="button" class="btn ${principal ? "btn-primary" : "btn-ghost"} btn-sm" data-action="pagar-extra"
+      data-alumno="${a.id}" data-extra="${id}">${texto} · ${fmtMXN(EXTRAS[id].precio)}</button>`;
   return `
     <div class="block">
-      <div class="card" style="max-width:520px;">
-        <div class="row-title" style="font-size:1.05rem;">${esc(HABITOS_PREMIUM.nombre)}</div>
-        <p style="font-size:.86rem;color:var(--ink-soft);margin:10px 0 14px;max-width:56ch;">
-          Seguimiento de tus hábitos de <b>entrenamiento</b>, <b>recuperación</b> y
-          <b>nutrición</b>, revisado por tu profe — una herramienta más para progresar,
-          aparte de tu mensualidad.
+      <div class="card" style="max-width:620px;">
+        <div class="row-title" style="font-size:1.05rem;">Extras: Hábitos Premium y Coach IA</div>
+        <p style="font-size:.86rem;color:var(--ink-soft);margin:10px 0 6px;max-width:58ch;">
+          <b>Hábitos Premium</b>: subes tu entrenamiento, recuperación y nutrición y tu profe te los revisa.
+          <b>Coach IA</b>: tu entrenador de técnica con IA; le preguntas, te arma rutinas y revisa tus videos.
         </p>
-        ${EN_APP_IPHONE ? `
-        <p style="font-size:.82rem;color:var(--muted);">
-          Esta sección no está activa en tu cuenta.
-        </p>` : `
-        <div class="price" style="margin-bottom:14px;">${fmtMXN(HABITOS_PREMIUM.precioMensual)} <small>/ mes</small></div>
-        ${HABITOS_PREMIUM.linkPago
-          ? `<a class="btn btn-primary btn-sm" href="${HABITOS_PREMIUM.linkPago}" target="_blank" rel="noopener">Suscribirme</a>`
-          : `<p style="font-size:.78rem;color:var(--muted);">Todavía no está conectado el cobro — pídele a la academia que te active Hábitos Premium.</p>`}`}
+        ${EN_APP_IPHONE ? "" : `<p style="font-size:.82rem;color:var(--muted);margin-bottom:14px;">
+          ${fmtMXN(EXTRAS.habitos.precio)} al mes cada uno, o <b>${fmtMXN(EXTRAS.ambos.precio)} al mes los dos</b>. Aparte de tu mensualidad.</p>`}
+        ${alumnos.map((a) => {
+          const h = a.habitosPremium, c = a.coachIa;
+          const botones = EN_APP_IPHONE ? [] : !h && !c
+            ? [boton(a, "ambos", "Los dos", true), boton(a, "habitos", "Solo Hábitos"), boton(a, "coach", "Solo Coach IA")]
+            : h && !c ? [boton(a, "sumar-coach", "Sumar Coach IA", true), ...(a.habitosVence ? [boton(a, "habitos", "Renovar Hábitos")] : [])]
+            : !h && c ? [boton(a, "sumar-habitos", "Sumar Hábitos", true), ...(a.coachIaVence ? [boton(a, "coach", "Renovar Coach IA")] : [])]
+            : a.habitosVence || a.coachIaVence ? [boton(a, "ambos", "Renovar los dos", true)] : [];
+          return `
+          <div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px;">
+            ${alumnos.length > 1 ? `<div class="row-title" style="font-size:.92rem;margin-bottom:6px;">${esc(a.nombre)}</div>` : ""}
+            <div class="row-sub" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+              Hábitos Premium ${estado(h, a.habitosVence)} · Coach IA ${estado(c, a.coachIaVence)}
+            </div>
+            ${(h && !c) || (!h && c) ? `<p style="font-size:.76rem;color:var(--muted);margin-bottom:8px;">Sumar el otro cuesta solo la diferencia y te queda con la misma fecha de vencimiento.</p>` : ""}
+            ${botones.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">${botones.join("")}</div>` : ""}
+          </div>`;
+        }).join("")}
+        ${EN_APP_IPHONE ? "" : `<p style="font-size:.72rem;color:var(--muted);margin-top:12px;">Se paga con Mercado Pago, un mes a la vez, y se activa solo en cuanto se aprueba el pago.</p>`}
       </div>
-    </div>
+    </div>`;
+}
+
+function HabitosUpsell(evidencias) {
+  return `
+    ${ExtrasOferta()}
     ${evidencias.length ? `
     <div class="block">
       <div class="block-head"><h3>Mis hábitos (de antes de Hábitos Premium)</h3></div>
@@ -1709,7 +1736,14 @@ const COACH_SUGERENCIAS = [
 
 function coachIaDisponible() {
   if (ES_APP_NATIVA && !COACH_IA_EN_APP) return false;
-  return esStaff() || Store.alumnos().some((a) => a.habitosPremium);
+  return esStaff() || Store.alumnos().some((a) => a.coachIa);
+}
+// En el menú también aparece para quien no lo tiene, con la oferta para
+// pagarlo — menos en el iPhone, donde no se puede invitar a pagar afuera.
+function coachIaEnMenu() {
+  if (coachIaDisponible()) return true;
+  if (ES_APP_NATIVA && !COACH_IA_EN_APP) return false;
+  return esAlumno() && !EN_APP_IPHONE && Store.alumnos().length > 0;
 }
 
 // Las conversaciones se guardan solo en este dispositivo (texto, sin imágenes):
@@ -1784,7 +1818,7 @@ function coachMensajeHtml(m, i) {
 }
 
 function CoachIA() {
-  if (!coachIaDisponible()) return `<div class="empty">Coach IA no está disponible para esta cuenta.</div>`;
+  if (!coachIaDisponible()) return coachIaEnMenu() ? ExtrasOferta() : `<div class="empty">Coach IA no está disponible para esta cuenta.</div>`;
   const convs = coachConvs();
   const conv = coachActiva();
   const mensajes = conv?.mensajes || [];
@@ -2317,11 +2351,18 @@ function AlumnoDetail(id) {
       <button class="btn btn-ghost btn-sm" data-action="${a.habitosPremium ? "quitar-habitos-premium" : "activar-habitos-premium"}" data-id="${a.id}" data-nombre="${esc(a.nombre)}">
         ${a.habitosPremium ? "Quitar Hábitos Premium" : "Activar Hábitos Premium"}
       </button>
+      <button class="btn btn-ghost btn-sm" data-action="${a.coachIa ? "quitar-coach-ia" : "activar-coach-ia"}" data-id="${a.id}" data-nombre="${esc(a.nombre)}">
+        ${a.coachIa ? "Quitar Coach IA" : "Activar Coach IA"}
+      </button>
       <button class="btn btn-ghost btn-sm" data-action="${a.activo === false ? "reactivar-alumno" : "dar-de-baja"}" data-id="${a.id}" data-nombre="${esc(a.nombre)}">
         ${a.activo === false ? "Reactivar alumno" : "Dar de baja"}
       </button>
     </div>
-    ${a.habitosPremium ? `<div class="mp-note" style="margin-bottom:24px;"><b>${esc(a.nombre)} tiene Hábitos Premium activo</b> — puede subir entrenamiento, recuperación y nutrición en esa sección.</div>` : ""}
+    ${a.habitosPremium || a.coachIa ? `<div class="mp-note" style="margin-bottom:24px;">
+      ${[a.habitosPremium && `<b>Hábitos Premium</b> ${a.habitosVence ? `pagado hasta el ${fmtDateLong(a.habitosVence)}` : "activo (sin vencimiento, lo activaste a mano)"}`,
+        a.coachIa && `<b>Coach IA</b> ${a.coachIaVence ? `pagado hasta el ${fmtDateLong(a.coachIaVence)}` : "activo (sin vencimiento, lo activaste a mano)"}`]
+        .filter(Boolean).join(" · ")}
+    </div>` : ""}
     ${a.activo === false ? `<div class="mp-note" style="margin-bottom:24px;"><b>${esc(a.nombre)} está dado de baja.</b> No aparece en el roster ni en los avisos de pago, pero su historial sigue intacto.</div>` : ""}` : ""}
 
     <div class="stats">
@@ -3867,6 +3908,24 @@ view.addEventListener("click", async (e) => {
       return;
     }
 
+    /* ---- pagar un extra (Hábitos Premium / Coach IA) con Mercado Pago ---- */
+    const pagarExtraBtn = e.target.closest("[data-action='pagar-extra']");
+    if (pagarExtraBtn) {
+      const textoOriginal = pagarExtraBtn.textContent;
+      pagarExtraBtn.disabled = true; pagarExtraBtn.textContent = "Abriendo Mercado Pago…";
+      try {
+        const { data: res, error } = await sb.functions.invoke("crear-pago-mp", {
+          body: { alumnoId: pagarExtraBtn.dataset.alumno, extraId: pagarExtraBtn.dataset.extra },
+        });
+        if (error || !res?.success) throw new Error(res?.message || "No se pudo abrir Mercado Pago. Intenta de nuevo.");
+        location.href = res.url;
+      } catch (err) {
+        toast(errMsg(err));
+        pagarExtraBtn.disabled = false; pagarExtraBtn.textContent = textoOriginal;
+      }
+      return;
+    }
+
     /* ---- moderación del chat ---- */
     const reportarBtn = e.target.closest("[data-action='reportar-mensaje']");
     if (reportarBtn) {
@@ -3977,6 +4036,19 @@ view.addEventListener("click", async (e) => {
       if (!confirm(`${quitarHabitosBtn.dataset.nombre} deja de poder subir hábitos nuevos. Lo que ya subió no se borra. ¿Quitar Hábitos Premium?`)) return;
       await Store.cambiarHabitosPremium(quitarHabitosBtn.dataset.id, false);
       toast(`Hábitos Premium desactivado para ${quitarHabitosBtn.dataset.nombre}`);
+      render();
+    }
+    const activarCoachBtn = e.target.closest("[data-action='activar-coach-ia']");
+    if (activarCoachBtn) {
+      await Store.cambiarCoachIa(activarCoachBtn.dataset.id, true);
+      toast(`Coach IA activado para ${activarCoachBtn.dataset.nombre}`);
+      render();
+    }
+    const quitarCoachBtn = e.target.closest("[data-action='quitar-coach-ia']");
+    if (quitarCoachBtn) {
+      if (!confirm(`${quitarCoachBtn.dataset.nombre} deja de poder usar el Coach IA. ¿Quitarlo?`)) return;
+      await Store.cambiarCoachIa(quitarCoachBtn.dataset.id, false);
+      toast(`Coach IA desactivado para ${quitarCoachBtn.dataset.nombre}`);
       render();
     }
     const saludBtn = e.target.closest("[data-action='sincronizar-salud']");

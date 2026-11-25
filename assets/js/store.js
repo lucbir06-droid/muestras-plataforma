@@ -12,7 +12,7 @@
    panel (costos fijos para el punto de equilibrio).
    ========================================================= */
 
-import { sb } from "./supabase-client.js?v=60";
+import { sb } from "./supabase-client.js?v=61";
 
 const DB_KEY = "millan_academy_v3";
 
@@ -87,8 +87,17 @@ const mapAlumno = (r) => ({
   alta: r.alta, codigoVinculo: r.codigo_vinculo,
   fechaPagoInicial: r.fecha_pago_inicial, periodicidadPago: r.periodicidad_pago,
   fechaPagoFijadaEn: r.fecha_pago_fijada_en || null,
-  habitosPremium: r.habitos_premium,
+  // un extra vencido cuenta como apagado (ver habitos_vence en schema.sql)
+  habitosPremium: extraActivo(r.habitos_premium, r.habitos_vence), habitosVence: r.habitos_vence || null,
+  coachIa: extraActivo(r.coach_ia, r.coach_ia_vence), coachIaVence: r.coach_ia_vence || null,
 });
+function extraActivo(prendido, vence) {
+  if (!prendido) return false;
+  if (!vence) return true;
+  const hoy = new Date();
+  const hoyTxt = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+  return vence >= hoyTxt;
+}
 const mapBitacora = (r) => ({ id: r.id, alumnoId: r.alumno_id, tipo: r.tipo, nota: r.nota, autor: r.autor, fecha: r.fecha });
 // la fecha de una reserva es un día (sin hora): la dejamos al mediodía local para que ninguna zona horaria la corra de día
 const mapReserva = (r) => ({
@@ -294,10 +303,16 @@ export const Store = {
     if (error) throw error;
     await cargar("alumnos");
   },
-  // el dueño prende/apaga el add-on de Hábitos Premium a mano, cuando
-  // confirma que se cobró la suscripción de Mercado Pago
+  // el dueño prende/apaga un extra a mano (alumnos de prueba, o un pago que
+  // no pasó por la app). Prendido a mano no vence; los pagos de Mercado Pago
+  // ponen su fecha solos (webhook-mp).
   async cambiarHabitosPremium(alumnoId, habitosPremium) {
-    const { error } = await sb.from("alumnos").update({ habitos_premium: habitosPremium }).eq("id", alumnoId);
+    const { error } = await sb.from("alumnos").update({ habitos_premium: habitosPremium, habitos_vence: null }).eq("id", alumnoId);
+    if (error) throw error;
+    await cargar("alumnos");
+  },
+  async cambiarCoachIa(alumnoId, coachIa) {
+    const { error } = await sb.from("alumnos").update({ coach_ia: coachIa, coach_ia_vence: null }).eq("id", alumnoId);
     if (error) throw error;
     await cargar("alumnos");
   },

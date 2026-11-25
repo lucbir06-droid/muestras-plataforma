@@ -68,10 +68,14 @@ Deno.serve(async (req) => {
     if (!esStaff) {
       const { data: vinculos } = await admin.from("alumno_usuarios").select("alumno_id").eq("user_id", user.id);
       const ids = (vinculos || []).map((v) => v.alumno_id);
-      const { count } = ids.length
-        ? await admin.from("alumnos").select("id", { count: "exact", head: true }).in("id", ids).eq("habitos_premium", true)
-        : { count: 0 };
-      if (!count) return responder({ success: false, message: "Coach IA es parte de Hábitos Premium." }, 403);
+      // Coach IA es su propio extra; vencido cuenta como apagado (ver coach_ia_vence en schema.sql)
+      const hoy = new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
+      const { data: conCoach } = ids.length
+        ? await admin.from("alumnos").select("coach_ia_vence").in("id", ids).eq("coach_ia", true)
+        : { data: [] };
+      if (!(conCoach || []).some((a) => !a.coach_ia_vence || a.coach_ia_vence >= hoy)) {
+        return responder({ success: false, message: "Coach IA no está activo en tu cuenta." }, 403);
+      }
     }
 
     const body = await req.json().catch(() => ({}));

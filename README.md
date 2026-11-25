@@ -92,11 +92,12 @@ profe ve solo a los suyos y a los "sin asignar").
 - **Recordatorio de pago por email al alumno**: aparte del resumen que recibe
   Millán, cada alumno/papá recibe un correo directo (al correo que registraron)
   cuando faltan **5 días** y cuando faltan **3 días** para su fecha de corte.
-- **Hábitos Premium**: reemplaza lo que era "Evidencias" — add-on pago de $349
-  MXN/mes (aparte de la mensualidad) para subir entrenamiento, recuperación y
-  nutrición. Solo quien lo tiene activo puede subir hábitos nuevos; el dueño lo
-  activa desde la ficha del alumno cuando confirma el cobro. Falta pegar el link
-  de la suscripción de Mercado Pago (ver `assets/js/planes.js`).
+- **Extras: Hábitos Premium y Coach IA**: $449 MXN al mes cada uno, $649 los
+  dos (aparte de la mensualidad). Se pagan con Mercado Pago desde Hábitos o
+  Coach IA y se activan solos por un mes (`crear-pago-mp` + `webhook-mp`);
+  quien ya tiene uno suma el otro por $200. El dueño también puede activarlos
+  a mano desde la ficha del alumno (sin vencimiento, para alumnos de prueba).
+  Precios en `assets/js/planes.js` y repetidos en `crear-pago-mp`.
 - **Chat por sede + división**: los canales de categoría ahora son uno por
   cada combinación real de sede y división (ej. "Polanco · 1ra", "Metepec ·
   3ra") en vez de un solo canal compartido entre las dos sedes. El staff ve
@@ -200,13 +201,8 @@ Crear un **Link de pago** por plan en Mercado Pago (Cobrar → Link de pago, con
 precio real) y pegarlo en `assets/js/planes.js`, en el `linkPago` del plan. Los
 planes sin link mandan a la inscripción manual.
 
-Para **Hábitos Premium** (cobro recurrente, no un pago único) hace falta un
-**plan de suscripción** en vez de un link de pago normal: Mercado Pago → Tu
-negocio → Suscripciones → Crear plan de suscripción, $349 MXN mensual. Pegar
-el link en `assets/js/planes.js`, en `HABITOS_PREMIUM.linkPago`. Mientras esté
-vacío se muestra el precio pero el alumno no puede pagar todavía; el dueño
-igual puede activarlo a mano desde la ficha del alumno (Dar de baja y Activar
-Hábitos Premium están en el mismo lugar).
+Los **extras** (Hábitos Premium y Coach IA) no usan links fijos: se cobran con
+`crear-pago-mp`, un mes por pago, y `webhook-mp` los activa solos (ver paso 8).
 
 ### 7. Eliminar cuenta y notificaciones push (app del teléfono)
 

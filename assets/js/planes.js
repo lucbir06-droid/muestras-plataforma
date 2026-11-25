@@ -51,24 +51,19 @@ export const PLANES = [
   },
 ];
 
-// Add-on de Hábitos Premium ($349 MXN/mes, aparte de la mensualidad de
-// la sede): reemplaza y mejora la sección de Evidencias — solo para
-// quien lo paga. Se cobra con un plan de SUSCRIPCIÓN de Mercado Pago
-// (no un link de pago común) para que se renueve solo cada mes.
-//
-// Cómo crear el link (una sola vez, sin programar):
-// 1. Mercado Pago → Tu negocio → Suscripciones → Crear plan de suscripción.
-// 2. Nombre "Hábitos Premium", cobro recurrente mensual de $349 MXN.
-// 3. Copiar el link y pegarlo aquí abajo en "linkPago".
-//
-// Mientras "linkPago" esté vacío, se muestra el precio pero el botón no
-// cobra todavía — hay que activarlo a mano desde la ficha del alumno
-// (ver AlumnoDetail en app.js) una vez que la academia confirme el pago.
-export const HABITOS_PREMIUM = {
-  nombre: "Hábitos Premium",
-  moneda: "MXN",
-  precioMensual: 349,
-  linkPago: "https://mpago.li/1T9PUwj",
+// Extras, aparte de la mensualidad de la sede: Hábitos Premium y Coach IA.
+// $449 MXN al mes cada uno, $649 los dos juntos. Se pagan con Mercado Pago
+// desde la app (crear-pago-mp, ligado al alumno) y webhook-mp los prende
+// solos por un mes. Quien ya tiene uno puede sumar el otro por la
+// diferencia ($200) y le queda con la misma fecha de vencimiento.
+// Los precios se repiten en supabase/functions/crear-pago-mp: si cambian
+// aquí, hay que cambiarlos allá también.
+export const EXTRAS = {
+  habitos: { nombre: "Hábitos Premium", precio: 449 },
+  coach: { nombre: "Coach IA", precio: 449 },
+  ambos: { nombre: "Hábitos Premium + Coach IA", precio: 649 },
+  "sumar-coach": { nombre: "Sumar Coach IA", precio: 200 },
+  "sumar-habitos": { nombre: "Sumar Hábitos Premium", precio: 200 },
 };
 
 export function fmtMXN(n) {
