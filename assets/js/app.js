@@ -1,6 +1,6 @@
-import { Store, toYMD } from "./store.js?v=61";
-import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=61";
-import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=61";
+import { Store, toYMD } from "./store.js?v=62";
+import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=62";
+import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=62";
 
 /* =========================================================
    Millán Academy — app (panel interno)
@@ -14,12 +14,12 @@ import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js
      alumno → lo suyo (o de sus hijos): evidencias, agenda, reportes,
               suscripción, clases de prueba
 
-   Los "?v=61" en los imports de arriba son para que el navegador de
+   Los "?v=62" en los imports de arriba son para que el navegador de
    quien visita el sitio baje siempre la versión nueva de estos
    archivos, no una guardada de antes. Cuando edites CUALQUIER .js
    (este archivo, store.js, planes.js o
    supabase-client.js), subí ese número acá y en cada lugar donde
-   aparezca "?v=61" en el proyecto (app/index.html, store.js e
+   aparezca "?v=62" en el proyecto (app/index.html, store.js e
    index.html también lo usan).
    ========================================================= */
 
@@ -3262,6 +3262,7 @@ function SeccionProfes() {
                 <div class="row-title">${esc(p.nombre)}</div>
                 <div class="row-sub">${esc(p.telefono || "Sin teléfono")}${p.pais ? ` · ${esc(p.pais)}` : ""}</div>
               </div>
+              <button class="btn btn-ghost btn-sm" data-action="quitar-profe" data-id="${p.id}" data-nombre="${esc(p.nombre)}">Quitar como profe</button>
             </div>
             ${p.bio ? `<p class="perfil-bio">${esc(p.bio)}</p>` : ""}
             <details style="margin-top:12px;">
@@ -4003,6 +4004,18 @@ view.addEventListener("click", async (e) => {
     if (aprobarBtn) {
       await Store.aprobarProfe(aprobarBtn.dataset.id);
       toast(`${aprobarBtn.dataset.nombre} ahora es profe`);
+      return render();
+    }
+    const quitarProfeBtn = e.target.closest("[data-action='quitar-profe']");
+    if (quitarProfeBtn) {
+      const { id, nombre } = quitarProfeBtn.dataset;
+      const suyos = Store.alumnos().filter((a) => a.coachId === id).length;
+      const aviso = suyos
+        ? `\n\nSus ${suyos} ${suyos === 1 ? "alumno queda" : "alumnos quedan"} sin profe asignado (los ven todos los profes) hasta que los reasignes.`
+        : "";
+      if (!confirm(`${nombre} deja de ser profe: ya no verá alumnos, reportes ni nada del staff. Su cuenta no se borra; queda como cuenta de alumno/papá y puedes volver a hacerlo profe en "Cuentas y roles".${aviso}\n\n¿Quitarlo como profe?`)) return;
+      await Store.quitarProfe(id);
+      toast(`${nombre} ya no es profe`);
       return render();
     }
     const eliminarBtn = e.target.closest("[data-action='eliminar-alumno']");

@@ -12,7 +12,7 @@
    panel (costos fijos para el punto de equilibrio).
    ========================================================= */
 
-import { sb } from "./supabase-client.js?v=61";
+import { sb } from "./supabase-client.js?v=62";
 
 const DB_KEY = "millan_academy_v3";
 
@@ -343,6 +343,17 @@ export const Store = {
     const { error } = await sb.from("perfiles").update({ rol: "profe" }).eq("id", id);
     if (error) throw error;
     await cargar("perfiles");
+  },
+  // le quita el acceso de profe (vuelve a ser cuenta de alumno/papá) y deja
+  // sin profe a los alumnos que tenía, incluidos los dados de baja, para que
+  // los vea cualquier profe y se puedan reasignar. Se borra también su
+  // solicitud para que no vuelva a salir en "Profes por aprobar".
+  async quitarProfe(id) {
+    const { error: e1 } = await sb.from("alumnos").update({ coach_id: null, coach: null }).eq("coach_id", id);
+    if (e1) throw e1;
+    const { error: e2 } = await sb.from("perfiles").update({ rol: "alumno", rol_solicitado: null }).eq("id", id);
+    if (e2) throw e2;
+    await Promise.all([cargar("alumnos"), cargar("perfiles")]);
   },
   // solo el dueño puede cambiar el rol de una cuenta (lo exige la base de datos)
   async cambiarRol(id, rol) {
