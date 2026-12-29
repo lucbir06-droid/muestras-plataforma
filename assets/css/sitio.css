@@ -1,0 +1,199 @@
+/* Millán Academy — sitio público, diseño "El Arco". Carga después de brand.css. */
+:root{
+  --salida:cubic-bezier(.22,1,.36,1);
+  --pad:clamp(20px,4vw,64px);
+  --poste:clamp(8px,.9vw,14px);
+  --cal:#F4F6F2;                 /* blanco de poste y de cal */
+}
+::selection{background:var(--accent);color:var(--on-accent);}
+html{scrollbar-color:#3a413a var(--bg);}
+body{overflow-x:clip;}
+
+/* ---------- encabezado ---------- */
+.cab{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:24px;
+  padding:calc(16px + env(safe-area-inset-top)) var(--pad) 16px;}
+.marca{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;color:var(--ink);letter-spacing:.01em;white-space:nowrap;}
+.marca img{width:38px;height:38px;}
+.cab nav{display:flex;gap:clamp(14px,1.8vw,28px);}
+.cab nav a{font-weight:500;font-size:.95rem;color:var(--ink-soft);padding:8px 0;transition:color .15s ease;}
+.cab nav a:hover{color:var(--accent-2);}
+.cab .entrar{display:flex;align-items:center;gap:18px;white-space:nowrap;}
+.cab .entrar > a:first-child{color:var(--ink);font-weight:600;font-size:.95rem;padding:10px 0;}
+.cab .entrar > a:first-child:hover{color:var(--accent-2);}
+@media (max-width:1080px){.cab nav{display:none;}}
+
+.btn{border-radius:6px;min-height:52px;padding:0 26px;font-size:.95rem;letter-spacing:.01em;text-transform:none;white-space:nowrap;
+  transition:transform .16s var(--salida),background-color .16s ease,border-color .16s ease,color .16s ease;}
+.btn:active{transform:scale(.97);}
+.btn-ghost{border-color:rgba(255,255,255,.26);}
+.cab .btn{min-height:44px;padding:0 18px;font-size:.9rem;}
+
+/* ---------- la portada: el arco ---------- */
+.portada{
+  --arco-x:calc(var(--pad) + var(--letra) * 3.24); --arco-y:84px;   /* el poste cae siempre sobre la M de ACADEMY */
+  --letra:min(12.1vw,25.5svh);
+  position:relative;height:max(620px,min(100svh,940px));margin-top:-76px;isolation:isolate;
+  border-bottom:var(--poste) solid var(--cal);     /* la línea de gol */
+}
+.arco{
+  position:absolute;left:var(--arco-x);right:var(--pad);top:var(--arco-y);bottom:0;
+  z-index:1;border:var(--poste) solid var(--cal);border-bottom:0;border-radius:4px 4px 0 0;
+  background:var(--accent);overflow:hidden;
+}
+.arco canvas{position:absolute;inset:0;width:100%;height:100%;}
+
+.nombre{
+  position:absolute;left:var(--pad);top:calc(var(--arco-y) + 4.5svh);
+  font-size:var(--letra);font-weight:700;line-height:.86;letter-spacing:-.035em;white-space:nowrap;
+  margin-left:-.05em;
+}
+.nombre span{display:block;}
+/* la misma palabra, en negro, recortada por el arco: el nombre cambia de color al cruzar el poste */
+.arco .nombre{
+  left:calc(var(--pad) - var(--arco-x) - var(--poste));
+  top:calc(4.5svh - var(--poste));color:var(--on-accent);
+}
+
+.portero{
+  position:absolute;z-index:3;right:calc(var(--pad) + 1vw);bottom:-6px;
+  height:calc(100% - 66px);aspect-ratio:1100/1411;
+  pointer-events:none;
+}
+.portero img{width:100%;height:100%;object-fit:contain;object-position:bottom;}
+.balon{
+  position:absolute;z-index:4;right:calc(var(--pad) + 2.4vw);bottom:-3px;width:clamp(58px,6.6vw,98px);aspect-ratio:1;
+  padding:0;border:0;background:none;cursor:pointer;border-radius:50%;-webkit-tap-highlight-color:transparent;
+}
+.balon img{width:100%;height:100%;}
+
+.texto{position:absolute;z-index:5;left:var(--pad);bottom:clamp(28px,5svh,52px);width:calc(var(--arco-x) - var(--pad) - 3vw);max-width:500px;}
+.texto p{font-size:clamp(1rem,.86rem + .42vw,1.2rem);line-height:1.5;color:var(--ink-soft);text-wrap:pretty;}
+.acciones{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px;}
+.datos{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:26px;font-size:.92rem;color:var(--muted);}
+.datos a{color:var(--ink-soft);text-decoration:underline;text-decoration-color:rgba(255,255,255,.25);text-underline-offset:4px;}
+.datos a:hover{color:var(--accent-2);}
+
+/* entrada: el portero se planta. Todo se ve aunque la animación no corra */
+@media (prefers-reduced-motion:no-preference){
+  .portero img{animation:planta .9s var(--salida) both;transform-origin:35% 100%;}
+  @keyframes planta{from{transform:translate(-9%,2%) rotate(-5deg) scale(.96);}to{transform:none;}}
+  .portero.ataja img{animation:ataja .5s var(--salida);}
+  @keyframes ataja{0%{transform:none;}22%{transform:translateX(-1.6%) rotate(-1.4deg);}100%{transform:none;}}
+}
+
+@media (max-width:1000px){
+  .portada{--letra:min(19.4vw,150px);--arco-x:var(--pad);height:auto;margin-top:0;border-bottom:0;
+    display:flex;flex-direction:column;padding-bottom:34px;}
+  .escena{position:relative;height:clamp(270px,41svh,560px);margin-top:16px;border-bottom:var(--poste) solid var(--cal);}
+  .arco{top:0;}
+  .arco .nombre{display:none;}
+  .nombre{position:static;padding:20px var(--pad) 0;margin-left:-.03em;}
+  .portero{height:calc(100% + 26px);right:auto;left:50%;transform:translateX(-54%);}
+  .balon{right:calc(var(--pad) + 5vw);width:58px;}
+  .texto{position:static;width:auto;max-width:none;padding:16px var(--pad) 0;}
+  .texto p{line-height:1.42;}
+  .acciones{margin-top:18px;gap:10px;} .acciones .btn{flex:1 1 auto;padding:0 16px;}
+  .marca span{display:none;}
+}
+@media (min-width:1001px){.escena{display:contents;}}
+/* laptops bajitas: el nombre cede para que el texto respire */
+@media (min-width:1001px) and (max-height:760px){
+  .portada{--letra:min(12.1vw,20svh);}
+  .acciones .btn{padding:0 18px;}
+  .texto p{font-size:1rem;line-height:1.45;} .acciones{margin-top:18px;} .datos{margin-top:16px;}
+}
+@media (min-width:600px) and (max-width:1000px){.marca span{display:inline;} .acciones .btn{flex:0 0 auto;padding:0 26px;} .texto p{max-width:60ch;}}
+@media (max-width:360px){.cab .entrar{gap:12px;} .cab .btn{padding:0 13px;}}
+
+/* ---------- llamada ---------- */
+.llamada{padding:clamp(72px,11vw,160px) var(--pad);display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:clamp(28px,6vw,96px);align-items:end;}
+.llamada h2{font-size:clamp(2.1rem,1rem + 4.6vw,5.2rem);line-height:.98;letter-spacing:-.03em;text-transform:none;max-width:13ch;}
+.llamada p{font-size:1.12rem;color:var(--ink-soft);max-width:36ch;}
+@media (max-width:1000px){.llamada{grid-template-columns:1fr;align-items:start;}}
+
+/* ---------- secciones ---------- */
+.sec{padding:clamp(64px,9vw,136px) var(--pad);border-top:1px solid var(--line);}
+.sec h2{font-size:clamp(2rem,1.1rem + 3.4vw,4rem);line-height:1;letter-spacing:-.03em;text-transform:none;max-width:18ch;}
+.sec-cab{display:flex;justify-content:space-between;align-items:end;gap:24px 60px;flex-wrap:wrap;margin-bottom:clamp(30px,4.4vw,60px);}
+.sec-cab p{max-width:44ch;font-size:1.05rem;}
+.sec h3{text-transform:none;letter-spacing:-.01em;}
+
+/* historia */
+.historia{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(28px,6vw,100px);align-items:center;}
+.historia figure{margin:0;}
+.historia figure img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:center 72%;border-radius:4px;}
+.historia .cuerpo{display:grid;gap:18px;margin-top:28px;max-width:62ch;font-size:1.08rem;}
+.lema{margin-top:clamp(28px,4vw,52px);padding-top:26px;border-top:var(--poste) solid var(--cal);
+  font-family:var(--display);font-weight:600;font-size:clamp(1.35rem,1rem + 1.5vw,2.2rem);line-height:1.14;letter-spacing:-.02em;color:var(--ink);text-wrap:balance;}
+
+/* entrenadores */
+.profes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,48px);}
+.profe .foto{aspect-ratio:1;overflow:hidden;border-radius:4px;background:var(--accent);}
+.profe .foto img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.06);transition:filter .3s ease;}
+@media (hover:hover){.profe:hover .foto img{filter:none;}}
+.profe .iniciales{display:grid;place-items:center;height:100%;font-family:var(--display);font-weight:700;font-size:clamp(5rem,11vw,11rem);letter-spacing:-.05em;color:var(--on-accent);
+  background:repeating-linear-gradient(0deg,rgba(244,246,242,.4) 0 1.4px,transparent 1.4px 34px),repeating-linear-gradient(90deg,rgba(244,246,242,.4) 0 1.4px,transparent 1.4px 34px);}
+.profe h3{font-size:1.7rem;margin-top:20px;}
+.profe .cargo{color:var(--accent-2);font-weight:600;margin-top:6px;}
+.profe p{margin-top:12px;max-width:56ch;}
+.profe .usuario{display:inline-block;padding:10px 0;margin-top:4px;color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:4px;}
+a.usuario:hover{color:var(--accent-2);}
+
+/* metodología: las cuatro zonas del arco */
+.zonas{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:rgba(244,246,242,.24);border:var(--poste) solid var(--cal);border-bottom:0;border-radius:4px 4px 0 0;}
+.zonas > div{background:var(--bg);padding:clamp(22px,3vw,44px);min-height:clamp(170px,20vw,290px);display:flex;flex-direction:column;justify-content:space-between;gap:26px;transition:background-color .2s ease,color .2s ease;}
+.zonas h3{font-size:clamp(1.45rem,1rem + 1.7vw,2.6rem);line-height:1.02;letter-spacing:-.025em;transition:color .2s ease;}
+.zonas p{font-size:1.05rem;max-width:36ch;}
+@media (hover:hover){.zonas > div:hover{background:var(--accent);color:var(--on-accent);} .zonas > div:hover h3{color:var(--on-accent);}}
+.linea{height:var(--poste);background:var(--cal);margin:0 calc(var(--pad) * -1);}
+#metodologia{padding-bottom:0;border-bottom:0;} #planes{border-top:0;}
+
+/* planes */
+.plan-fila{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px 40px;align-items:center;padding:clamp(22px,2.6vw,36px) 0;border-top:1px solid var(--line);}
+.plan-fila h3{font-size:clamp(1.6rem,1.1rem + 1.9vw,2.8rem);line-height:1;letter-spacing:-.03em;}
+.plan-fila .extra{margin-top:8px;font-weight:500;}
+.plan-fila.destacado{background:var(--accent);color:var(--on-accent);border-top:0;border-radius:4px;padding-left:clamp(18px,2.4vw,36px);padding-right:clamp(18px,2.4vw,36px);margin:0 calc(clamp(18px,2.4vw,36px) * -1);}
+.plan-fila.destacado h3{color:var(--on-accent);}
+.plan-fila.destacado + .plan-fila{border-top:0;}
+.plan-fila.destacado .btn{background:var(--on-accent);color:var(--cal);}
+.plan-fila.destacado .btn:focus-visible{outline-color:var(--on-accent);}
+.medida{display:flex;align-items:center;justify-content:space-between;gap:20px 40px;flex-wrap:wrap;padding-top:32px;border-top:1px solid var(--line);}
+.medida h3{font-size:1.35rem;} .medida p{margin-top:6px;max-width:52ch;}
+
+/* sedes */
+.sedes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:clamp(24px,6vw,100px);}
+.sedes li{display:flex;align-items:baseline;justify-content:space-between;gap:8px 20px;padding:18px 0;border-top:1px solid var(--line);}
+.sedes b{font-family:var(--display);font-weight:600;font-size:clamp(1.6rem,1rem + 2.5vw,3.3rem);line-height:1;letter-spacing:-.03em;color:var(--ink);}
+.sedes span{text-align:right;color:var(--muted);}
+
+/* galería */
+.galeria{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:clamp(150px,19vw,300px);gap:10px;grid-auto-flow:dense;}
+.galeria a{overflow:hidden;border-radius:4px;background:var(--surface);}
+.galeria img{width:100%;height:100%;object-fit:cover;transition:transform .5s var(--salida);}
+@media (hover:hover){.galeria a:hover img{transform:scale(1.03);}}
+.galeria .ancha{grid-column:span 2;} .galeria .alta{grid-row:span 2;}
+.galeria .grande{grid-column:span 2;grid-row:span 2;} .galeria .final{grid-column:span 3;grid-row:span 2;}
+.mas-fotos{margin-top:24px;} .mas-fotos a{color:var(--accent-2);text-decoration:underline;text-underline-offset:4px;display:inline-block;padding:8px 0;}
+
+/* pie */
+.pie{border-top:var(--poste) solid var(--cal);padding:clamp(40px,5vw,72px) var(--pad) calc(40px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:36px 48px;}
+.pie .marca{font-size:1.25rem;align-self:start;} .pie .marca img{width:52px;height:52px;} .pie .marca span{display:inline;}
+.pie ul{list-style:none;margin:0;padding:0;columns:2;column-gap:24px;} .pie li a,.pie .contacto a{display:inline-block;padding:7px 0;}
+.pie a:hover{color:var(--accent-2);}
+.pie .contacto{display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere;}
+.redes{display:flex;gap:4px;margin:8px 0 0 -11px;} .redes a{display:grid !important;place-items:center;width:44px;height:44px;padding:0 !important;color:var(--ink);} .redes svg{width:22px;height:22px;}
+
+@media (max-width:900px){
+  .historia,.profes{grid-template-columns:1fr;}
+  .profes{gap:48px;} .profe .foto{aspect-ratio:1/1;max-height:460px;width:100%;}
+  .historia figure img{aspect-ratio:1/1;max-height:460px;}
+  .plan-fila{grid-template-columns:1fr;gap:14px;} .plan-fila .btn{justify-self:start;}
+  .galeria{grid-template-columns:1fr 1fr;grid-auto-rows:clamp(130px,40vw,300px);gap:8px;}
+  .galeria .grande{grid-row:span 1;} .galeria .final{grid-column:span 2;grid-row:span 1;} .galeria .cierre{grid-column:span 2;}
+  .pie{grid-template-columns:1fr 1fr;} .pie .marca{grid-column:1/-1;}
+}
+@media (max-width:600px){
+  .zonas{grid-template-columns:1fr;} .zonas > div{min-height:0;gap:10px;}
+  .sedes{grid-template-columns:1fr;} .sedes li{padding:15px 0;}
+  .pie{grid-template-columns:1fr;}
+}

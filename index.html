@@ -2,519 +2,180 @@
 <html lang="es">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Millán Academy</title>
 <meta name="description" content="Academia de porteros fundada por Daniel y Eduardo Millán. Sedes en Polanco, Metepec, Miami, Los Ángeles, Nueva York y París." />
 <link rel="icon" href="assets/img/logo-favicon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Chakra+Petch:wght@500;600;700&display=swap" />
-<link rel="stylesheet" href="assets/css/brand.css" />
-<style>
-  header.site{
-    position:sticky;top:0;z-index:40;
-    background:rgba(11,12,12,.86);backdrop-filter:blur(10px);
-    border-bottom:1px solid var(--line-soft);
-  }
-  .site-inner{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 24px;}
-  .brand-lockup{display:flex;align-items:center;gap:10px;}
-  .brand-lockup img{width:34px;height:34px;}
-  .brand-lockup span{font-family:var(--display);font-weight:700;font-size:1rem;letter-spacing:.02em;color:var(--ink);}
-  nav.site-nav{display:flex;align-items:center;gap:26px;}
-  .navlinks{display:flex;align-items:center;gap:26px;}
-  nav.site-nav a:not(.btn){
-    font-family:var(--display);font-size:.76rem;font-weight:600;letter-spacing:.05em;
-    text-transform:uppercase;color:var(--ink-soft);
-  }
-  nav.site-nav a:not(.btn):hover{color:var(--accent-2);}
-  @media (max-width:840px){ nav.site-nav .navlinks{display:none;} }
-  .auth-actions{display:flex;gap:10px;align-items:center;}
-  .hero-note{margin-top:16px;max-width:52ch;font-size:.88rem;color:var(--muted);}
-  .hero-note a{color:var(--accent-2);white-space:nowrap;margin-left:4px;}
-  @media (max-width:520px){
-    .brand-lockup span{display:none;}
-    .auth-actions{gap:6px;}
-    .auth-actions .btn{padding:9px 11px;}
-  }
-
-  .hero{position:relative;overflow:hidden;padding:88px 0 72px;}
-  .hero-photo{
-    position:absolute;inset:0;z-index:0;
-    background-image:linear-gradient(100deg,rgba(11,12,12,.96) 0%,rgba(11,12,12,.86) 30%,rgba(11,12,12,.45) 58%,rgba(11,12,12,.7) 100%),
-      linear-gradient(0deg,var(--bg) 0%,transparent 22%),
-      radial-gradient(50% 50% at 82% 15%,rgba(124,194,107,.16),transparent 70%),
-      url("assets/img/gallery/hero-bg.jpg");
-    background-size:cover;background-position:center 22%;
-    filter:grayscale(.4) contrast(1.08) saturate(.9);
-  }
-  .hero-grid{position:relative;z-index:1;display:grid;gap:40px;grid-template-columns:1.1fr .8fr;align-items:center;}
-  @media (max-width:940px){.hero-grid{grid-template-columns:1fr;}}
-  .hero h1{font-size:clamp(2.4rem,1.4rem + 4.4vw,4.4rem);margin-top:22px;letter-spacing:0;}
-  .hero .lede{margin-top:20px;max-width:56ch;font-size:1.05rem;color:var(--ink-soft);}
-  .hero-ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:32px;}
-  .hero-contact{display:flex;gap:34px;flex-wrap:wrap;margin-top:52px;}
-  .hero-contact div{font-size:.86rem;}
-  .hero-contact dt{
-    font-family:var(--display);font-size:.68rem;font-weight:600;letter-spacing:.1em;
-    text-transform:uppercase;color:var(--accent-2);margin-bottom:4px;
-  }
-  .hero-contact dd{margin:0;color:var(--ink-soft);}
-  .hero-contact a:hover{color:var(--accent-2);}
-
-  section{padding:64px 0;border-top:1px solid var(--line-soft);}
-  .section-head{max-width:60ch;margin-bottom:34px;}
-  .section-head h2{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.3rem);}
-  .section-head .eyebrow{display:block;margin-bottom:12px;}
-
-  .section-bg{position:relative;overflow:hidden;}
-  .section-bg > .wrap{position:relative;z-index:1;}
-  .section-bg::before{
-    content:"";position:absolute;inset:0;z-index:0;
-    background-image:
-      linear-gradient(180deg,rgba(11,12,12,.93) 0%,rgba(11,12,12,.96) 60%,var(--bg) 100%),
-      var(--bg-photo);
-    background-size:cover;background-position:var(--bg-photo-pos,center 30%);
-    filter:grayscale(.7) contrast(1.05);
-  }
-
-  .historia-body{display:grid;gap:36px;grid-template-columns:1fr 1fr;align-items:start;}
-  @media (max-width:840px){.historia-body{grid-template-columns:1fr;}}
-  .historia-body p{font-size:1rem;color:var(--ink-soft);}
-  .pull{
-    font-family:var(--display);font-weight:600;font-size:1.3rem;color:var(--ink);
-    text-transform:uppercase;line-height:1.35;border-left:3px solid var(--accent);
-    padding-left:18px;letter-spacing:.01em;
-  }
-
-  .coaches{display:grid;gap:20px;grid-template-columns:repeat(3,1fr);}
-  @media (max-width:900px){.coaches{grid-template-columns:1fr;}}
-  .coach-card{display:flex;flex-direction:column;gap:14px;}
-  .coach-top{display:flex;align-items:center;gap:14px;}
-  .avatar{
-    width:64px;height:64px;border-radius:50%;flex:none;
-    background:var(--accent-soft);color:var(--accent-2);
-    display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:.95rem;
-    border:1px solid var(--accent-line);
-  }
-  .coach-name{font-family:var(--display);font-weight:600;color:var(--ink);font-size:1rem;letter-spacing:.01em;}
-  .coach-role{font-size:.78rem;color:var(--accent-2);margin-top:2px;}
-  .coach-card p{font-size:.88rem;color:var(--ink-soft);}
-  .coach-handle{font-size:.78rem;color:var(--muted);font-family:var(--display);letter-spacing:.03em;}
-  a.coach-handle:hover{color:var(--accent-2);}
-  .avatar.avatar-photo{padding:0;overflow:hidden;border:1px solid var(--accent-line);box-shadow:0 6px 18px rgba(0,0,0,.35);}
-  .avatar.avatar-photo img{width:100%;height:100%;object-fit:cover;filter:grayscale(.3) contrast(1.05);}
-
-  .gallery-grid{
-    display:grid;gap:16px;grid-template-columns:repeat(3,1fr);grid-auto-rows:190px;
-    grid-auto-flow:dense;
-  }
-  .gallery-grid a{
-    position:relative;display:block;border-radius:var(--radius);overflow:hidden;
-    border:1px solid var(--line-soft);
-    box-shadow:0 14px 30px -14px rgba(0,0,0,.55);
-  }
-  .gallery-grid a::after{
-    content:"";position:absolute;inset:0;
-    background:linear-gradient(180deg,transparent 60%,rgba(0,0,0,.45) 100%);
-    opacity:0;transition:opacity .35s ease;
-  }
-  .gallery-grid a:hover::after{opacity:1;}
-  .gallery-grid img{
-    width:100%;height:100%;object-fit:cover;display:block;
-    filter:grayscale(.85) contrast(1.08);
-    transition:filter .4s ease,transform .6s ease;
-  }
-  .gallery-grid a:hover img{filter:grayscale(0) contrast(1.05);transform:scale(1.045);}
-  .gallery-grid .tall{grid-row:span 2;}
-  .gallery-grid .wide{grid-column:span 2;}
-  .gallery-outro{margin-top:26px;text-align:center;}
-  .gallery-outro a{font-size:.86rem;}
-  @media (max-width:900px){
-    .gallery-grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:160px;gap:12px;}
-    .gallery-grid .wide{grid-column:span 2;}
-  }
-  @media (max-width:520px){
-    .gallery-grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:130px;gap:10px;}
-  }
-
-  .pillars{display:grid;gap:16px;grid-template-columns:repeat(4,1fr);}
-  @media (max-width:900px){.pillars{grid-template-columns:1fr 1fr;}}
-  @media (max-width:520px){.pillars{grid-template-columns:1fr;}}
-  .pillar b{display:block;font-family:var(--display);color:var(--ink);font-size:.94rem;margin-bottom:8px;text-transform:uppercase;letter-spacing:.01em;}
-  .pillar p{font-size:.85rem;color:var(--muted);}
-
-  .locations{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));}
-  @media (max-width:520px){.locations{grid-template-columns:1fr 1fr;}}
-  .loc{text-align:center;padding:22px 14px;}
-  .loc b{display:block;font-family:var(--display);font-size:1.05rem;color:var(--ink);letter-spacing:.02em;}
-  .loc span{font-size:.76rem;color:var(--muted);}
-
-  .origenes{margin-top:28px;padding-top:24px;border-top:1px solid var(--line-soft);display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
-  .origenes-label{font-family:var(--display);font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);}
-  .origenes-tags{display:flex;gap:8px;flex-wrap:wrap;}
-  .origenes-tags span{font-size:.8rem;color:var(--ink-soft);border:1px solid var(--line);border-radius:999px;padding:5px 12px;}
-
-  .planes-grid{display:grid;gap:18px;grid-template-columns:repeat(3,1fr);align-items:stretch;}
-  @media (max-width:900px){.planes-grid{grid-template-columns:1fr;max-width:440px;margin:0 auto;}}
-  .plan-card{display:flex;flex-direction:column;gap:18px;position:relative;}
-  .plan-card.destacado{border-color:var(--accent-line);background:linear-gradient(180deg,var(--surface-2),var(--surface));}
-  .plan-card .plan-tag{
-    position:absolute;top:-11px;left:20px;background:var(--accent);color:var(--on-accent);
-    font-family:var(--display);font-weight:700;font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;
-    padding:4px 10px;border-radius:999px;
-  }
-  .plan-card h3{font-size:1.1rem;}
-  .plan-card .plan-detalle{font-size:.78rem;color:var(--muted);margin-top:3px;}
-  .plan-dur{border-top:1px solid var(--line-soft);padding-top:14px;}
-  .plan-dur:first-of-type{border-top:0;padding-top:0;}
-  .plan-dur .dur-label{
-    font-family:var(--display);font-size:.68rem;font-weight:600;letter-spacing:.07em;
-    text-transform:uppercase;color:var(--accent-2);margin-bottom:6px;
-  }
-  .plan-dur .precios{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;}
-  .plan-dur .tachado{font-size:.86rem;color:var(--muted);text-decoration:line-through;text-decoration-color:var(--crit);}
-  .plan-dur .real{font-family:var(--display);font-weight:700;font-size:1.3rem;color:var(--ink);}
-  .plan-dur .btn{margin-top:10px;width:100%;}
-
-  .personalizado{
-    margin-top:34px;padding:26px 24px;border-radius:var(--radius);
-    border:1px dashed var(--line);display:flex;align-items:center;justify-content:space-between;
-    gap:20px;flex-wrap:wrap;
-  }
-  .personalizado h3{font-size:1.02rem;}
-  .personalizado p{font-size:.86rem;color:var(--muted);margin-top:6px;max-width:48ch;}
-
-  .cta-final{
-    text-align:center;padding:64px 0;position:relative;overflow:hidden;
-    background:linear-gradient(180deg,var(--surface),var(--bg));
-  }
-  .cta-final .wrap{position:relative;z-index:1;}
-  .cta-final h2{font-size:clamp(1.7rem,1.2rem + 2vw,2.6rem);max-width:22ch;margin:0 auto;}
-  .cta-final p{max-width:52ch;margin:18px auto 0;color:var(--ink-soft);}
-  .cta-final .hero-ctas{justify-content:center;margin-top:30px;}
-
-  footer.site{padding:44px 0 60px;}
-  .foot-grid{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap;}
-  .foot-brand{display:flex;align-items:center;gap:10px;}
-  .foot-brand img{width:30px;height:30px;}
-  .foot-brand span{font-family:var(--display);font-weight:700;color:var(--ink);}
-  .foot-links{display:flex;gap:22px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);}
-  .foot-links a:hover{color:var(--accent-2);}
-  .foot-bottom{margin-top:28px;padding-top:20px;border-top:1px solid var(--line-soft);
-    display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;font-size:.76rem;color:var(--muted);}
-  .foot-social{display:flex;gap:16px;flex:none;}
-  .foot-social a{color:var(--muted);}
-  .foot-social a:hover{color:var(--accent-2);}
-</style>
+<link rel="stylesheet" href="assets/css/brand.css?v=64" />
+<link rel="stylesheet" href="assets/css/sitio.css?v=64" />
 </head>
 <body>
 
-<header class="site">
-  <div class="site-inner">
-    <a class="brand-lockup" href="#top">
-      <img src="assets/img/logo-128.png" alt="Escudo Millán Academy" />
-      <span>MILLÁN ACADEMY</span>
-    </a>
-    <nav class="site-nav">
-      <div class="navlinks">
-        <a href="#historia">Historia</a>
-        <a href="#entrenadores">Entrenadores</a>
-        <a href="#metodologia">Metodología</a>
-        <a href="#planes">Planes</a>
-        <a href="#sedes">Sedes</a>
-        <a href="#galeria">Galería</a>
-      </div>
-      <div class="auth-actions">
-        <a class="btn btn-ghost btn-sm" data-auth="out" href="app/#/login">Iniciar sesión</a>
-        <a class="btn btn-primary btn-sm" data-auth="out" href="app/#/registro">Crear cuenta</a>
-        <a class="btn btn-primary btn-sm" data-auth="in" href="app/" hidden>Ir a mi panel</a>
-      </div>
-    </nav>
+<header class="cab">
+  <a class="marca" href="#top"><img src="assets/img/logo-128.png" alt="Escudo Millán Academy" /><span>Millán Academy</span></a>
+  <nav aria-label="Secciones">
+    <a href="#historia">Historia</a><a href="#entrenadores">Entrenadores</a><a href="#metodologia">Metodología</a>
+    <a href="#planes">Planes</a><a href="#sedes">Sedes</a><a href="#galeria">Galería</a>
+  </nav>
+  <div class="entrar">
+    <a data-auth="out" href="app/#/login">Iniciar sesión</a>
+    <a class="btn btn-primary" data-auth="out" href="app/#/registro">Crear cuenta</a>
+    <a class="btn btn-primary" data-auth="in" href="app/" hidden>Ir a mi panel</a>
   </div>
 </header>
 
 <main id="top">
-  <section class="hero" style="border-top:0;">
-    <div class="hero-photo" aria-hidden="true"></div>
-    <div class="mesh" aria-hidden="true">
-      <svg viewBox="0 0 1200 700" width="1200" height="700" style="right:-220px;top:-160px;">
-        <g fill="none" stroke="#7CC26B" stroke-width="1">
-          <circle cx="900" cy="120" r="120" opacity=".5"/>
-          <circle cx="900" cy="120" r="200" opacity=".4"/>
-          <circle cx="900" cy="120" r="280" opacity=".3"/>
-          <circle cx="900" cy="120" r="360" opacity=".22"/>
-          <circle cx="900" cy="120" r="440" opacity=".16"/>
-          <circle cx="900" cy="120" r="520" opacity=".1"/>
-        </g>
-      </svg>
+  <section class="portada">
+    <div class="escena">
+      <div class="arco" aria-hidden="true">
+        <canvas id="red"></canvas>
+        <div class="nombre" style="font-family:var(--display);text-transform:uppercase;"><span>Millán</span><span>Academy</span></div>
+      </div>
+      <div class="portero" id="portero">
+        <img src="assets/img/portero.webp" srcset="assets/img/portero-m.webp 640w, assets/img/portero.webp 1100w" sizes="(max-width:1000px) 340px, 46vw"
+             width="1100" height="1411" alt="Portero de Millán Academy entrenando, con los brazos abiertos frente al arco" fetchpriority="high" />
+      </div>
+      <button class="balon" id="balon" type="button" aria-label="Tirar al arco"><img src="assets/img/balon.webp" alt="" width="260" height="260" /></button>
     </div>
-    <div class="wrap hero-grid">
-      <div>
-        <span class="pill">¿Quienes somos?</span>
-        <h1>Millán<br/>Academy</h1>
-        <p class="lede">
-          Academia de porteros fundada por los hermanos Daniel y Eduardo Millán,
-          formados desde niños por su padre Óscar Millán. Alto rendimiento,
-          mentalidad de élite y formación humana — en México y Estados Unidos.
-        </p>
-        <div class="hero-ctas">
-          <a class="btn btn-primary" href="app/#/clases-prueba">Reservar clase de prueba</a>
-          <a class="btn btn-ghost" data-auth="out" href="app/#/registro">Crear cuenta</a>
-          <a class="btn btn-ghost" data-auth="out" href="app/#/login">Iniciar sesión</a>
-          <a class="btn btn-ghost" data-auth="in" href="app/" hidden>Ir a mi panel</a>
-        </div>
-        <p class="hero-note">
-          Con tu cuenta reservas clases de prueba, te inscribes, subes tus evidencias
-          de entrenamiento y ves tus reportes y tu suscripción.
-          <a href="#historia">Conocer la academia ↓</a>
-        </p>
-        <dl class="hero-contact">
-          <div><dt>Teléfono</dt><dd>+52 722 240 4771</dd></div>
-          <div><dt>Instagram</dt><dd><a href="https://www.instagram.com/millanacademy/" target="_blank" rel="noopener">@millanacademy</a></dd></div>
-          <div><dt>Sedes</dt><dd>Polanco · Metepec · Miami · LA · NY · París</dd></div>
-        </dl>
+    <h1 class="nombre"><span>Millán</span> <span>Academy</span></h1>
+    <div class="texto">
+      <p>Academia de porteros fundada por los hermanos Daniel y Eduardo Millán, formados desde niños por su padre Óscar Millán. Alto rendimiento, mentalidad de élite y formación humana, en México y Estados Unidos.</p>
+      <div class="acciones">
+        <a class="btn btn-primary" href="app/#/clases-prueba">Reservar clase de prueba</a>
+        <a class="btn btn-ghost" data-auth="out" href="app/#/registro">Crear cuenta</a>
+        <a class="btn btn-ghost" data-auth="in" href="app/" hidden>Ir a mi panel</a>
+      </div>
+      <div class="datos">
+        <a href="tel:+527222404771">+52 722 240 4771</a>
+        <a href="https://www.instagram.com/millanacademy/" target="_blank" rel="noopener">@millanacademy</a>
       </div>
     </div>
   </section>
 
-  <section class="cta-final section-bg" style="padding:40px 0;border-top:0;--bg-photo:url('assets/img/gallery/campeones.jpg');--bg-photo-pos:center 25%;">
-    <div class="mesh" aria-hidden="true">
-      <svg viewBox="0 0 1200 400" width="1200" height="400" style="left:50%;top:-120px;transform:translateX(-50%);">
-        <g fill="none" stroke="#7CC26B" stroke-width="1">
-          <circle cx="600" cy="260" r="140" opacity=".3"/>
-          <circle cx="600" cy="260" r="230" opacity=".2"/>
-          <circle cx="600" cy="260" r="320" opacity=".14"/>
-          <circle cx="600" cy="260" r="410" opacity=".08"/>
-        </g>
-      </svg>
-    </div>
-    <div class="wrap">
-      <span class="pill outline">Inscribete hoy</span>
-      <h2 style="margin-top:16px;font-size:clamp(1.4rem,1.1rem + 1.4vw,2rem);">El talento de tu hijo merece una oportunidad real</h2>
-      <p>No esperes a que lo descubran — ayudale a construir su camino desde hoy.</p>
-      <div class="hero-ctas">
+  <section class="llamada">
+    <h2>El talento de tu hijo merece una oportunidad real</h2>
+    <div>
+      <p>No esperes a que lo descubran: ayúdale a construir su camino desde hoy.</p>
+      <div class="acciones">
         <a class="btn btn-primary" href="app/#/clases-prueba">Reservar clase de prueba</a>
         <a class="btn btn-ghost" href="#planes">Inscribirme ahora</a>
       </div>
     </div>
   </section>
 
-  <section id="historia" class="section-bg" style="--bg-photo:url('assets/img/gallery/familia.jpg');--bg-photo-pos:center 20%;">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="eyebrow">Nuestra historia</span>
-        <h2>Una historia familiar forjada con pasión</h2>
+  <section id="historia" class="sec historia">
+    <figure><img src="assets/img/gallery/m/familia.webp" width="780" height="1300" loading="lazy" decoding="async" alt="Momento en familia en la cancha" /></figure>
+    <div>
+      <h2>Una historia familiar forjada con pasión</h2>
+      <div class="cuerpo">
+        <p>Millán Academy no es solo una academia de porteros: es el resultado de una historia familiar forjada con pasión, sacrificio y amor por el fútbol. Fundada por los hermanos Daniel y Eduardo Millán, formados desde niños bajo la guía de su padre Óscar Millán —quien dejó huella en Potros UAEM—, esta academia representa una vida entera dedicada al alto rendimiento.</p>
+        <p>Actualmente, Millán Academy tiene presencia en México y en Estados Unidos, llevando nuestros métodos exclusivos, nuestra visión y nuestra historia a nuevas generaciones que sueñan con lo más alto. Aquí no solo entrenamos porteros.</p>
       </div>
-      <div class="historia-body">
-        <p>
-          Millán Academy no es solo una academia de porteros: es el resultado de
-          una historia familiar forjada con pasión, sacrificio y amor por el fútbol.
-          Fundada por los hermanos Daniel y Eduardo Millán, formados desde niños
-          bajo la guía de su padre Óscar Millán —quien dejó huella en Potros UAEM—,
-          esta academia representa una vida entera dedicada al alto rendimiento.
-        </p>
-        <p>
-          Actualmente, Millán Academy tiene presencia en México y en Estados
-          Unidos, llevando nuestros métodos exclusivos, nuestra visión y nuestra
-          historia a nuevas generaciones que sueñan con lo más alto. Aquí no solo
-          entrenamos porteros.
-        </p>
-      </div>
-      <p class="pull" style="margin-top:30px;">
-        Formamos líderes. Formamos carácter. Formamos sueños reales.
-        Creamos oportunidades.
-      </p>
+      <p class="lema">Formamos líderes. Formamos carácter. Formamos sueños reales. Creamos oportunidades.</p>
     </div>
   </section>
 
-  <section id="entrenadores" class="section-bg" style="--bg-photo:url('assets/img/gallery/equipo-porteros.jpg');--bg-photo-pos:center 35%;">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="eyebrow">El equipo</span>
-        <h2>Entrenadores</h2>
-      </div>
-      <div class="coaches">
-        <div class="card coach-card">
-          <div class="coach-top">
-            <div class="avatar avatar-photo"><img src="assets/img/gallery/daniel-perfil.jpg" alt="Daniel Millán" style="object-position:center 20%;" /></div>
-            <div>
-              <div class="coach-name">Daniel Millán</div>
-              <div class="coach-role">Fundador · Portero · Club América</div>
-            </div>
-          </div>
-          <p>
-            Portero desde los 4 años, pasó por todas las categorías de fuerzas
-            básicas hasta Sub-23, jugando en Toluca, Segunda y Tercera División,
-            con participaciones en Primera División. Actualmente en Club América,
-            formó parte de la etapa tricampeona del club, entrenando junto a
-            figuras como Malagón, Ochoa y Jorge Campos.
-          </p>
-          <a class="coach-handle" href="https://www.instagram.com/talamillans/" target="_blank" rel="noopener">@talamillans</a>
-        </div>
-        <div class="card coach-card">
-          <div class="coach-top">
-            <div class="avatar avatar-photo"><img src="assets/img/gallery/eduardo-perfil.jpg" alt="Eduardo Millán" /></div>
-            <div>
-              <div class="coach-name">Eduardo Millán</div>
-              <div class="coach-role">Entrenador de porteros · Toluca</div>
-            </div>
-          </div>
-          <p>
-            Ex portero del Deportivo Toluca, recorrió todas las categorías de
-            fuerzas básicas y fue campeón con Potros UAEM. Hoy es entrenador de
-            porteros en el Deportivo Toluca y en Millán Academy, certificado en
-            México y Estados Unidos.
-          </p>
-          <a class="coach-handle" href="https://www.instagram.com/lmillans/" target="_blank" rel="noopener">@lmillans</a>
-        </div>
-        <div class="card coach-card">
-          <div class="coach-top">
-            <div class="avatar">OM</div>
-            <div>
-              <div class="coach-name">Óscar Millán</div>
-              <div class="coach-role">Entrenador de porteros · Ex Potros UAEM</div>
-            </div>
-          </div>
-          <p>
-            Nuestro padre. Portero profesional en Potros UAEM y hoy entrenador
-            de porteros, marcó el inicio del camino de sus hijos en el fútbol:
-            disciplina, visión y valores desde las primeras categorías hasta el
-            alto rendimiento.
-          </p>
-          <span class="coach-handle">Fundador</span>
-        </div>
-      </div>
+  <section id="entrenadores" class="sec">
+    <div class="sec-cab"><h2>Entrenadores</h2></div>
+    <div class="profes">
+      <article class="profe">
+        <div class="foto"><img src="assets/img/gallery/m/daniel-perfil.webp" width="900" height="953" loading="lazy" decoding="async" alt="Daniel Millán" style="object-position:center 10%;" /></div>
+        <h3>Daniel Millán</h3>
+        <div class="cargo">Fundador, portero, Club América</div>
+        <p>Portero desde los 4 años, pasó por todas las categorías de fuerzas básicas hasta Sub-23, jugando en Toluca, Segunda y Tercera División, con participaciones en Primera División. Actualmente en Club América, formó parte de la etapa tricampeona del club, entrenando junto a figuras como Malagón, Ochoa y Jorge Campos.</p>
+        <a class="usuario" href="https://www.instagram.com/talamillans/" target="_blank" rel="noopener">@talamillans</a>
+      </article>
+      <article class="profe">
+        <div class="foto"><img src="assets/img/gallery/m/eduardo-perfil.webp" width="900" height="896" loading="lazy" decoding="async" alt="Eduardo Millán" /></div>
+        <h3>Eduardo Millán</h3>
+        <div class="cargo">Entrenador de porteros, Toluca</div>
+        <p>Ex portero del Deportivo Toluca, recorrió todas las categorías de fuerzas básicas y fue campeón con Potros UAEM. Hoy es entrenador de porteros en el Deportivo Toluca y en Millán Academy, certificado en México y Estados Unidos.</p>
+        <a class="usuario" href="https://www.instagram.com/lmillans/" target="_blank" rel="noopener">@lmillans</a>
+      </article>
+      <article class="profe">
+        <div class="foto"><div class="iniciales" aria-hidden="true">OM</div></div>
+        <h3>Óscar Millán</h3>
+        <div class="cargo">Fundador, entrenador de porteros, ex Potros UAEM</div>
+        <p>Nuestro padre. Portero profesional en Potros UAEM y hoy entrenador de porteros, marcó el inicio del camino de sus hijos en el fútbol: disciplina, visión y valores desde las primeras categorías hasta el alto rendimiento.</p>
+        
+      </article>
     </div>
   </section>
 
-  <section id="metodologia" class="section-bg" style="--bg-photo:url('assets/img/gallery/calentamiento.jpg');--bg-photo-pos:center 20%;">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="eyebrow">Metodología</span>
-        <h2>Cada entrenamiento va más allá del fútbol</h2>
+  <section id="metodologia" class="sec">
+    <div class="sec-cab"><h2>Cada entrenamiento va más allá del fútbol</h2></div>
+    <div class="zonas">
+      <div><h3>Salidas y juego aéreo</h3><p>Timing de salto, anticipación en centros y dominio del área.</p></div>
+      <div><h3>Juego con los pies</h3><p>Salida limpia bajo presión y precisión en el saque de meta.</p></div>
+      <div><h3>Mentalidad de élite</h3><p>Confianza, carácter y visión profesional desde la primera sesión.</p></div>
+      <div><h3>Preparación física</h3><p>Reflejos, reacción y desplazamientos específicos del arquero.</p></div>
+    </div>
+    <div class="linea" aria-hidden="true"></div>
+  </section>
+
+  <section id="planes" class="sec">
+    <div class="sec-cab">
+      <h2>Elige tu sede y tu duración</h2>
+      <p>Reserva tu clase de prueba o crea tu cuenta y te mostramos los precios y planes completos de cada sede.</p>
+    </div>
+    <div id="planesGrid"><!-- inyectado por planes.js (sin precios) --></div>
+    <div class="medida">
+      <div>
+        <h3>¿Buscas algo distinto?</h3>
+        <p>Grupos, temporadas cortas o convenios con equipos: armamos un plan a medida.</p>
       </div>
-      <div class="pillars">
-        <div class="pillar">
-          <b>Salidas y juego aéreo</b>
-          <p>Timing de salto, anticipación en centros y dominio del área.</p>
-        </div>
-        <div class="pillar">
-          <b>Juego con los pies</b>
-          <p>Salida limpia bajo presión y precisión en el saque de meta.</p>
-        </div>
-        <div class="pillar">
-          <b>Mentalidad de élite</b>
-          <p>Confianza, carácter y visión profesional desde la primera sesión.</p>
-        </div>
-        <div class="pillar">
-          <b>Preparación física</b>
-          <p>Reflejos, reacción y desplazamientos específicos del arquero.</p>
-        </div>
-      </div>
+      <a class="btn btn-ghost" href="mailto:millanacademymx@gmail.com?subject=Plan%20personalizado%20-%20Mill%C3%A1n%20Academy">Pedir plan a medida</a>
     </div>
   </section>
 
-  <section id="planes" class="section-bg" style="--bg-photo:url('assets/img/gallery/concentracion.jpg');--bg-photo-pos:center 25%;">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="eyebrow">Planes y precios</span>
-        <h2>Elegí tu sede y tu duración</h2>
-        <p style="margin-top:14px;font-size:.94rem;color:var(--ink-soft);">
-          Reservá tu clase de prueba o creá tu cuenta y te mostramos los precios
-          y planes completos de cada sede.
-        </p>
-      </div>
-      <div class="planes-grid" id="planesGrid"><!-- inyectado por planes.js (sin precios) --></div>
-      <div class="personalizado">
-        <div>
-          <h3>¿Buscas algo distinto?</h3>
-          <p>Grupos, temporadas cortas o convenios con equipos — armamos un plan a medida.</p>
-        </div>
-        <a class="btn btn-ghost" href="mailto:millanacademymx@gmail.com?subject=Plan%20personalizado%20-%20Mill%C3%A1n%20Academy">Contactar para plan personalizado</a>
-      </div>
-    </div>
+  <section id="sedes" class="sec">
+    <div class="sec-cab"><h2>Seis sedes, de México al mundo</h2></div>
+    <ul class="sedes">
+      <li><b>Polanco</b><span>Ciudad de México</span></li>
+      <li><b>Metepec</b><span>Estado de México</span></li>
+      <li><b>Miami</b><span>Estados Unidos</span></li>
+      <li><b>Los Ángeles</b><span>Estados Unidos</span></li>
+      <li><b>Nueva York</b><span>Estados Unidos</span></li>
+      <li><b>París</b><span>Francia</span></li>
+    </ul>
   </section>
 
-  <section id="sedes" class="section-bg" style="--bg-photo:url('assets/img/gallery/seleccion.jpg');--bg-photo-pos:center 30%;">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="eyebrow">Dónde entrenamos</span>
-        <h2>Seis sedes, de México al mundo</h2>
-      </div>
-      <div class="locations">
-        <div class="card loc"><b>Polanco</b><span>Ciudad de México</span></div>
-        <div class="card loc"><b>Metepec</b><span>Estado de México</span></div>
-        <div class="card loc"><b>Miami</b><span>Estados Unidos</span></div>
-        <div class="card loc"><b>Los Ángeles</b><span>Estados Unidos</span></div>
-        <div class="card loc"><b>Nueva York</b><span>Estados Unidos</span></div>
-        <div class="card loc"><b>París</b><span>Francia</span></div>
-      </div>
+  <section id="galeria" class="sec">
+    <div class="sec-cab"><h2>Del entrenamiento a la cancha grande</h2></div>
+    <div class="galeria">
+      <a class="grande" href="assets/img/gallery/campeones.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/campeones.webp" width="1200" height="667" loading="lazy" decoding="async" alt="Festejo de campeonato" style="object-position:center 60%;" /></a>
+      <a class="alta" href="assets/img/gallery/retrato-grande.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/retrato-grande.webp" width="867" height="1300" loading="lazy" decoding="async" alt="Retrato de portero" style="object-position:center 30%;" /></a>
+      <a class="alta" href="assets/img/gallery/familia.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/familia.webp" width="780" height="1300" loading="lazy" decoding="async" alt="Momento en familia en la cancha" style="object-position:center 70%;" /></a>
+      <a class="ancha" href="assets/img/gallery/equipo-porteros.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/equipo-porteros.webp" width="900" height="600" loading="lazy" decoding="async" alt="Grupo de entrenadores de porteros" style="object-position:center 24%;" /></a>
+      <a class="alta" href="assets/img/gallery/calentamiento.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/calentamiento.webp" width="867" height="1300" loading="lazy" decoding="async" alt="Calentamiento antes del partido" style="object-position:center 75%;" /></a>
+      <a class="alta" href="assets/img/gallery/eduardo-accion.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/eduardo-accion.webp" width="900" height="1125" loading="lazy" decoding="async" alt="Entrenamiento de portero" style="object-position:center 40%;" /></a>
+      <a class="ancha" href="assets/img/gallery/concentracion.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/concentracion.webp" width="900" height="600" loading="lazy" decoding="async" alt="Concentración del equipo" style="object-position:center 12%;" /></a>
+      <a class="final" href="assets/img/gallery/seleccion.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/seleccion.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Entrenamiento de porteros de selección" style="object-position:center;" /></a>
+      <a class="alta cierre" href="assets/img/gallery/eduardo-remate.jpg" target="_blank" rel="noopener"><img src="assets/img/gallery/m/eduardo-remate.webp" width="900" height="1126" loading="lazy" decoding="async" alt="Remate de portero en entrenamiento" style="object-position:center;" /></a>
     </div>
-  </section>
-
-  <section id="galeria">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="eyebrow">Momentos</span>
-        <h2>Del entrenamiento a la cancha grande</h2>
-      </div>
-      <div class="gallery-grid">
-        <a class="wide" href="assets/img/gallery/campeones.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/campeones.jpg" alt="Festejo de campeonato" loading="lazy" style="object-position:center 30%;" />
-        </a>
-        <a class="tall" href="assets/img/gallery/retrato-grande.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/retrato-grande.jpg" alt="Retrato de portero" loading="lazy" style="object-position:center 15%;" />
-        </a>
-        <a href="assets/img/gallery/familia.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/familia.jpg" alt="Momento en familia en la cancha" loading="lazy" />
-        </a>
-        <a class="wide" href="assets/img/gallery/equipo-porteros.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/equipo-porteros.jpg" alt="Grupo de entrenadores de porteros" loading="lazy" />
-        </a>
-        <a class="tall" href="assets/img/gallery/calentamiento.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/calentamiento.jpg" alt="Calentamiento antes del partido" loading="lazy" style="object-position:center 25%;" />
-        </a>
-        <a class="wide" href="assets/img/gallery/concentracion.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/concentracion.jpg" alt="Concentración del equipo" loading="lazy" />
-        </a>
-        <a href="assets/img/gallery/seleccion.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/seleccion.jpg" alt="Entrenamiento de porteros de selección" loading="lazy" />
-        </a>
-        <a href="assets/img/gallery/eduardo-accion.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/eduardo-accion.jpg" alt="Entrenamiento de portero" loading="lazy" style="object-position:center 15%;" />
-        </a>
-        <a class="tall" href="assets/img/gallery/eduardo-remate.jpg" target="_blank" rel="noopener">
-          <img src="assets/img/gallery/eduardo-remate.jpg" alt="Remate de portero en entrenamiento" loading="lazy" />
-        </a>
-      </div>
-      <p class="gallery-outro">
-        Más momentos en <a href="https://www.instagram.com/millanacademy/" target="_blank" rel="noopener" style="color:var(--accent-2);">@millanacademy</a>
-      </p>
-    </div>
+    <p class="mas-fotos">Más momentos en <a href="https://www.instagram.com/millanacademy/" target="_blank" rel="noopener">@millanacademy</a></p>
   </section>
 </main>
 
-<footer class="site">
-  <div class="wrap">
-    <div class="foot-grid">
-      <div class="foot-brand">
-        <img src="assets/img/logo-128.png" alt="" />
-        <span>MILLÁN ACADEMY</span>
-      </div>
-      <div class="foot-links">
-        <a href="#historia">Historia</a>
-        <a href="#entrenadores">Entrenadores</a>
-        <a href="#metodologia">Metodología</a>
-        <a href="#planes">Planes</a>
-        <a href="#sedes">Sedes</a>
-        <a href="#galeria">Galería</a>
-        <a href="app/#/login">Iniciar sesión</a>
-        <a href="privacidad/">Privacidad</a>
-      </div>
-    </div>
-    <div class="foot-bottom">
-      <span>Polanco · Metepec · Miami · LA · NY · París — +52 722 240 4771 — millanacademymx@gmail.com</span>
-      <div class="foot-social">
+<footer class="pie">
+  <a class="marca" href="#top"><img src="assets/img/logo-128.png" alt="" /><span>Millán Academy</span></a>
+  <ul>
+    <li><a href="#historia">Historia</a></li>
+    <li><a href="#entrenadores">Entrenadores</a></li>
+    <li><a href="#metodologia">Metodología</a></li>
+    <li><a href="#planes">Planes</a></li>
+    <li><a href="#sedes">Sedes</a></li>
+    <li><a href="#galeria">Galería</a></li>
+    <li><a href="app/#/login">Iniciar sesión</a></li>
+    <li><a href="privacidad/">Privacidad</a></li>
+  </ul>
+  <div class="contacto">
+    <a href="tel:+527222404771">+52 722 240 4771</a>
+    <a href="mailto:millanacademymx@gmail.com">millanacademymx@gmail.com</a>
+    <div class="redes">
         <a href="https://www.instagram.com/millanacademy/" target="_blank" rel="noopener" aria-label="Instagram">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>
         </a>
@@ -525,7 +186,6 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M16.6 3c.4 2.2 1.9 3.8 4.1 4v2.9c-1.5.1-2.9-.4-4.1-1.2v6.6c0 3.3-2.7 5.7-5.8 5.7-3.2 0-5.8-2.6-5.8-5.7 0-3 2.4-5.6 5.5-5.7v3c-1.4.1-2.5 1.2-2.5 2.6 0 1.5 1.2 2.6 2.7 2.6 1.5 0 2.8-1.1 2.8-2.8V3h3.1Z"/></svg>
         </a>
       </div>
-    </div>
   </div>
 </footer>
 
@@ -549,32 +209,29 @@
   })();
 </script>
 
+<script src="assets/js/arco.js?v=64"></script>
+
 <script type="module">
   // Ojo: acá NO se muestran precios a propósito — Millán prefiere que la
   // gente reserve su clase de prueba o cree cuenta primero, y ahí adentro
   // (ya con sesión iniciada) es donde se ven los precios reales y se puede
   // pagar. Los precios completos siguen viviendo en planes.js.
-  import { PLANES } from "./assets/js/planes.js?v=63";
+  import { PLANES } from "./assets/js/planes.js?v=64";
 
-  function planCard(plan) {
+  function planFila(plan) {
+    const d = plan.duraciones.map((x) => x.label.toLowerCase());
     return `
-      <div class="card plan-card${plan.destacado ? " destacado" : ""}">
-        ${plan.destacado ? `<span class="plan-tag">Más elegido</span>` : ""}
+      <div class="plan-fila${plan.destacado ? " destacado" : ""}">
         <div>
           <h3>${plan.nombre}</h3>
-          ${plan.detalle ? `<div class="plan-detalle">${plan.detalle}</div>` : ""}
+          ${plan.detalle ? `<div class="extra">${plan.destacado ? "El más elegido. " : ""}${plan.detalle}</div>` : ""}
         </div>
-        <p style="font-size:.86rem;color:var(--ink-soft);margin:0;">
-          Disponible ${plan.duraciones.map((d) => d.label.toLowerCase()).join(" · ")}
-        </p>
-        <a class="btn ${plan.destacado ? "btn-primary" : "btn-ghost"} btn-sm"
-           href="app/#/clases-prueba">
-          Reservar clase de prueba
-        </a>
+        <p>Disponible ${d.slice(0, -1).join(", ")} o ${d.at(-1)}</p>
+        <a class="btn btn-ghost" href="app/#/clases-prueba">Reservar clase de prueba</a>
       </div>`;
   }
 
-  document.getElementById("planesGrid").innerHTML = PLANES.map(planCard).join("");
+  document.getElementById("planesGrid").innerHTML = PLANES.map(planFila).join("");
 </script>
 
 </body>

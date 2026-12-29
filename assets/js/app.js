@@ -1,6 +1,6 @@
-import { Store, toYMD } from "./store.js?v=63";
-import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=63";
-import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=63";
+import { Store, toYMD } from "./store.js?v=64";
+import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=64";
+import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=64";
 
 /* =========================================================
    Millán Academy — app (panel interno)
@@ -14,12 +14,12 @@ import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js
      alumno → lo suyo (o de sus hijos): evidencias, agenda, reportes,
               suscripción, clases de prueba
 
-   Los "?v=63" en los imports de arriba son para que el navegador de
+   Los "?v=64" en los imports de arriba son para que el navegador de
    quien visita el sitio baje siempre la versión nueva de estos
    archivos, no una guardada de antes. Cuando edites CUALQUIER .js
    (este archivo, store.js, planes.js o
    supabase-client.js), subí ese número acá y en cada lugar donde
-   aparezca "?v=63" en el proyecto (app/index.html, store.js e
+   aparezca "?v=64" en el proyecto (app/index.html, store.js e
    index.html también lo usan).
    ========================================================= */
 
@@ -427,7 +427,7 @@ function renderNav(path) {
       const on = path === item.path || path.startsWith(item.path + "/") || (item.path === "/inscribirse" && path.startsWith("/inscribirse"));
       const count = item.countKey ? counts[item.countKey] : 0;
       const label = esAlumno() && item.labelAlumno ? item.labelAlumno : item.label;
-      return `<a href="#${item.path}" class="${on ? "on" : ""}">${icon(item.icon)}<span>${label}</span>${count ? `<span class="badge-count">${count}</span>` : ""}</a>`;
+      return `<a href="#${item.path}" class="${on ? "on" : ""}"${on ? ' aria-current="page"' : ""}>${icon(item.icon)}<span>${label}</span>${count ? `<span class="badge-count">${count}</span>` : ""}</a>`;
     }).join("");
 
   // teléfono: barra de pestañas + hoja "Más"
@@ -494,20 +494,22 @@ function AuthShell(mode, inner) {
   // el logo se toma del que ya está en el menú: así la ruta sirve igual en
   // la web ("../assets") y dentro de la app ("./assets")
   const logo = document.querySelector(".side-brand img")?.src || "";
+  const img = logo.replace(/logo-128\.png.*$/, "");
   return `<div class="auth">
+    <div class="auth-escena" aria-hidden="true">
+      <div class="auth-arco"></div>
+      <img src="${img}portero-m.webp" width="640" height="821" alt="" />
+    </div>
     <div class="auth-caja">
       <div class="auth-marca">
         <img src="${logo}" alt="" />
-        <h2>Millán Academy</h2>
-        <p>Academia de porteros</p>
+        <div><h2>Millán Academy</h2><p>Academia de porteros</p></div>
       </div>
-      <div class="card">
-        <div style="display:flex;gap:6px;background:var(--surface-2);padding:4px;border-radius:10px;margin-bottom:20px;">
-          <button type="button" id="tabLogin" class="btn ${mode === "login" ? "btn-primary" : "btn-ghost"} btn-sm" style="flex:1;border:0;">Iniciar sesión</button>
-          <button type="button" id="tabSignup" class="btn ${mode === "signup" ? "btn-primary" : "btn-ghost"} btn-sm" style="flex:1;border:0;">Crear cuenta</button>
-        </div>
-        ${inner}
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="${mode === "login" ? "on" : ""}" aria-pressed="${mode === "login"}">Iniciar sesión</button>
+        <button type="button" id="tabSignup" class="${mode === "signup" ? "on" : ""}" aria-pressed="${mode === "signup"}">Crear cuenta</button>
       </div>
+      ${inner}
       <p class="auth-ayuda">¿No te deja entrar? <a href="diagnostico.html">Revisar mi conexión</a></p>
     </div>
   </div>`;
@@ -909,49 +911,54 @@ function Dashboard() {
   const hoy = toYMD(new Date());
   const asistieronHoy = Store.asistencias().filter((a) => a.fecha === hoy && a.presente).length;
   const porAprobar = esDueno() ? Store.profesPendientes().length : 0;
+  const solicitudesPend = solicitudes.filter((s) => s.estado === "pendiente").length;
+  const pagosPend = pagos.filter((p) => p.estado === "pendiente").length;
 
   return `
     ${perfilError ? `<div class="mp-note" style="border-color:var(--crit);background:var(--crit-soft);margin-bottom:20px;"><b>No pudimos cargar tu perfil.</b> Si es la primera vez que se usa esta versión, hay que correr <code>supabase/schema.sql</code> en Supabase (ver README).</div>` : ""}
-    ${porAprobar ? `<div class="mp-note" style="margin-bottom:20px;"><b>${porAprobar} profe${porAprobar > 1 ? "s esperan" : " espera"} tu aprobación.</b> <a href="#/duenos" style="color:var(--accent-2)">Revisar →</a></div>` : ""}
-    <div class="stats">
-      <div class="card stat"><span class="n">${alumnos.length}</span><span class="l">${esStaff() ? "Alumnos activos" : "Mis alumnos"}</span></div>
-      <div class="card stat"><span class="n">${sesionesSemana}</span><span class="l">Sesiones esta semana</span></div>
-      <div class="card stat"><span class="n">${asistieronHoy}</span><span class="l">Asistieron hoy</span></div>
-      ${esDueno() ? `<div class="card stat"><span class="n">${solicitudes.filter((s) => s.estado === "pendiente").length}</span><span class="l">Solicitudes pendientes</span></div>` : ""}
-      ${esDueno() ? `<div class="card stat"><span class="n">${pagos.filter((p) => p.estado === "pendiente").length}</span><span class="l">Pagos pendientes</span></div>` : ""}
+    ${porAprobar ? `<div class="mp-note" style="margin-bottom:20px;"><b>${porAprobar} profe${porAprobar > 1 ? "s esperan" : " espera"} tu aprobación.</b> <a href="#/duenos" style="color:var(--accent-2)">Revisar</a></div>` : ""}
+    <div class="arco-dia ${esDueno() ? "" : "tres"}">
+      ${zona("Asistieron hoy", asistieronHoy, "/asistencia", "hoy")}
+      ${zona("Sesiones esta semana", sesionesSemana, "/agenda")}
+      ${zona("Alumnos activos", alumnos.length, "/alumnos")}
+      ${esDueno() ? zona("Solicitudes pendientes", solicitudesPend, "/clases-prueba", solicitudesPend ? "prendida" : "") : ""}
+      ${esDueno() ? zona("Pagos pendientes", pagosPend, "/pagos", pagosPend ? "prendida" : "") : ""}
     </div>
+    <div class="linea-gol"></div>
 
-    <div class="block">
-      <div class="block-head"><h3>Próximas sesiones</h3><a href="#/agenda">Ver agenda →</a></div>
-      <div class="list">
-        ${proximas.length ? proximas.map(reservaRow).join("") : `<div class="empty">No hay sesiones agendadas todavía.</div>`}
+    <div class="${esDueno() ? "dos" : ""}">
+      <div class="block">
+        <div class="block-head"><h3>Próximas sesiones</h3><a href="#/agenda">Ver agenda</a></div>
+        ${proximas.length ? proximas.map((r, i) => reservaRow(r, i === 0)).join("") : `<div class="empty">No hay sesiones agendadas todavía.</div>`}
       </div>
-    </div>
-
-    ${esDueno() ? `
-    <div class="block">
-      <div class="block-head"><h3>Solicitudes de clase de prueba</h3><a href="#/clases-prueba">Ver todas →</a></div>
-      <div class="list">
+      ${esDueno() ? `
+      <div class="block">
+        <div class="block-head"><h3>Solicitudes de clase de prueba</h3><a href="#/clases-prueba">Ver todas</a></div>
         ${pendientes.length ? pendientes.map(solicitudRow).join("") : `<div class="empty">No hay solicitudes pendientes.</div>`}
-      </div>
-    </div>` : ""}
+      </div>` : ""}
+    </div>
 
     <div class="block">
-      <div class="block-head"><h3>${esStaff() ? "Alumnos recientes" : "Mis alumnos"}</h3><a href="#/alumnos">Ver todos →</a></div>
-      <div class="alumno-grid">
-        ${alumnos.length ? alumnos.slice(0, 4).map(alumnoCard).join("") : `<div class="empty">Todavía no hay alumnos${esDueno() ? " — agrega el primero en la sección Alumnos." : "."}</div>`}
-      </div>
+      <div class="block-head"><h3>Alumnos recientes</h3><a href="#/alumnos">Ver todos</a></div>
+      ${alumnos.length ? alumnos.slice(0, 4).map(alumnoCard).join("") : `<div class="empty">Todavía no hay alumnos${esDueno() ? ". Agrega el primero en la sección Alumnos." : "."}</div>`}
     </div>
   `;
 }
 
-function reservaRow(r) {
+// una zona del arco: un dato del día que lleva a su sección. Se prende de
+// verde (clase "prendida") cuando hay algo por atender.
+function zona(texto, valor, ruta, clase = "") {
+  return `<a class="zona ${clase} ${valor === 0 ? "cero" : ""}" href="#${ruta}"><span class="q">${texto}</span><span class="n">${valor}</span></a>`;
+}
+
+function reservaRow(r, sigue = false) {
   const alumno = r.alumnoId ? Store.alumno(r.alumnoId) : null;
   return `
-    <div class="row-card">
-      <div class="grow">
-        <div class="row-title">${alumno ? esc(alumno.nombre) : "Hueco disponible"}</div>
-        <div class="row-sub">${esc(r.tipo)} · ${r.duracion} min · ${esc(r.sede)} · ${fmtDate(r.fecha)}, ${esc(r.hora)}</div>
+    <div class="renglon ${sigue === true ? "sigue" : ""}">
+      <div class="hora">${esc(r.hora)}<small>${fmtDate(r.fecha)}</small></div>
+      <div>
+        <div class="quien">${alumno ? esc(alumno.nombre) : "Hueco disponible"}</div>
+        <div class="que">${esc(r.tipo)}, ${r.duracion} min, ${esc(r.sede)}</div>
       </div>
       ${estadoBadge(r.estado)}
     </div>`;
@@ -972,23 +979,19 @@ function alumnoCard(a) {
   const top = a.objetivos?.[0];
   const sus = esDueno() ? estadoSuscripcion(a.id) : null;
   return `
-    <a class="card alumno-card" href="#/alumnos/${a.id}">
-      <div class="top">
-        <div class="avatar-sm">${esc(a.avatar)}</div>
-        <div>
-          <div class="name">${esc(a.nombre)}</div>
-          <div class="meta">${esc(a.categoria)} · ${esc(a.sedes.join(" / "))}</div>
-        </div>
+    <a class="renglon" href="#/alumnos/${a.id}">
+      <div class="avatar-sm">${esc(a.avatar)}</div>
+      <div>
+        <div class="quien">${esc(a.nombre)}</div>
+        <div class="que">${esc(a.categoria || "sin división")}, ${esc(a.sedes.join(" y "))}</div>
       </div>
-      ${rol() === "profe" ? `<div class="meta" style="margin-top:8px;">${
+      ${rol() === "profe" ? (
         !a.coachId ? badge("Sin profe asignado", "muted")
         : a.coachId === perfil.id ? badge("Tu alumno", "ok")
         : badge(`Profe: ${a.coach || "otro"}`, "muted")
-      }</div>` : ""}
-      ${sus ? `<div class="meta" style="margin-top:8px;">${badge(sus.vence ? (sus.kind === "crit" ? `Venció ${fmtDate(sus.vence)}` : `Límite: ${fmtDate(sus.vence)}`) : sus.texto, sus.kind)}</div>` : ""}
+      ) : sus ? badge(sus.vence ? (sus.kind === "crit" ? `Venció ${fmtDate(sus.vence)}` : `Límite: ${fmtDate(sus.vence)}`) : sus.texto, sus.kind) : ""}
       ${top ? `
-        <div class="goal">
-          <div class="rowline"><span>${esc(top.titulo)}</span><em>${top.avance}%</em></div>
+        <div class="meta-obj"><span>${esc(top.titulo)}</span><em>${top.avance}%</em>
           <div class="track"><div class="fill" style="width:${top.avance}%"></div></div>
         </div>` : ""}
     </a>`;
@@ -1032,22 +1035,26 @@ function resumenAlumno(a) {
   const ultimo = Store.bitacoraDe(a.id)[0];
   return `
     <div class="block">
-      <div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
-        <div class="avatar-sm" style="width:52px;height:52px;font-size:.95rem;">${esc(a.avatar)}</div>
-        <div style="flex:1;min-width:180px;">
-          <div class="row-title" style="font-size:1.05rem;">${esc(a.nombre)}</div>
-          <div class="row-sub">${esc(a.categoria)} · ${esc(a.sedes.join(" / "))}${a.coach ? ` · profe ${esc(a.coach)}` : ""}</div>
+      <div class="ficha-cab">
+        <div class="avatar-sm">${esc(a.avatar)}</div>
+        <div>
+          <div class="quien">${esc(a.nombre)}</div>
+          <div class="que">${esc(a.categoria || "sin división")}, ${esc(a.sedes.join(" y "))}${a.coach ? `, profe ${esc(a.coach)}` : ""}</div>
         </div>
       </div>
-      <div class="stats">
-        <div class="card stat"><span class="n">${Store.conteoAsistencia(a.id, 30)}</span><span class="l">Asistencias (30 días)</span></div>
-        <div class="card stat"><span class="n" style="font-size:1rem;">${proxima ? `${fmtDate(proxima.fecha)}, ${esc(proxima.hora)}` : "—"}</span><span class="l">Próxima sesión</span></div>
-        <div class="card stat"><span class="n" style="font-size:1rem;">${badge(sus.texto, sus.kind)}</span><span class="l">${esc(sus.detalle)}</span></div>
+      <div class="arco-dia familia">
+        ${proxima
+          ? `<a class="zona hoy" href="#/agenda"><span class="q">Próxima sesión<small>${fmtDate(proxima.fecha)}, ${esc(proxima.sede)}</small></span><span class="n">${esc(proxima.hora)}</span></a>`
+          : `<a class="zona hoy cero" href="#/agenda"><span class="q">Próxima sesión</span><span class="n txt">Sin fecha</span></a>`}
+        ${zona("Asistencias en 30 días", Store.conteoAsistencia(a.id, 30), `/alumnos/${a.id}`)}
+        <a class="zona ${sus.kind === "crit" || sus.kind === "warn" ? "prendida" : ""}" href="#/pagos"><span class="q">Suscripción<small>${esc(sus.detalle)}</small></span><span class="n txt">${esc(sus.texto)}</span></a>
       </div>
+      <div class="linea-gol"></div>
       ${ultimo ? `
-        <div class="card" style="margin-bottom:14px;">
-          <div class="tl-kind">Último reporte del profe · ${fmtDate(ultimo.fecha)}${ultimo.autor ? ` · ${esc(ultimo.autor)}` : ""}</div>
-          <p style="font-size:.88rem;color:var(--ink-soft);margin-top:6px;">${esc(ultimo.nota)}</p>
+        <div class="reporte">
+          <h3>Último reporte del profe</h3>
+          <p>${esc(ultimo.nota)}</p>
+          <div class="que">${ultimo.autor ? `${esc(ultimo.autor)}, ` : ""}${fmtDate(ultimo.fecha)}</div>
         </div>` : ""}
       <div class="row-actions">
         ${a.habitosPremium || !EN_APP_IPHONE ? `<a class="btn btn-primary btn-sm" href="#/evidencias">${icon("i-task")} ${a.habitosPremium ? "Subir hábito" : "Hábitos Premium"}</a>` : ""}
@@ -2165,8 +2172,8 @@ function AlumnosList() {
     ${esDueno() ? `
     <div class="block">
       <details class="card panel">
-        <summary style="cursor:pointer;font-family:var(--display);font-weight:600;font-size:.85rem;letter-spacing:.02em;text-transform:uppercase;color:var(--ink);">
-          + Agregar alumno
+        <summary class="plegable">
+          Agregar alumno
         </summary>
         <form data-action="add-alumno" style="margin-top:18px;">
           <div class="field-row">
@@ -2221,7 +2228,7 @@ function AlumnosList() {
     ${deBaja.length ? `
     <div class="block">
       <details class="card panel">
-        <summary style="cursor:pointer;font-family:var(--display);font-weight:600;font-size:.85rem;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);">
+        <summary class="plegable">
           Dados de baja (${deBaja.length})
         </summary>
         <div class="list" style="margin-top:14px;">
@@ -2250,11 +2257,11 @@ function alumnosPorSede(sede, alumnos) {
         const de = deLaSede.filter((a) => a.categoria === cat);
         if (!de.length) return "";
         return `
-          <p style="font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-2);margin:18px 0 10px;">${esc(cat)}</p>
+          <p class="subtitulo">${esc(cat)}</p>
           <div class="alumno-grid">${de.map(alumnoCard).join("")}</div>`;
       }).join("")}
       ${sinDivision.length ? `
-        <p style="font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 10px;">Sin división asignada</p>
+        <p class="subtitulo">Sin división asignada</p>
         <div class="alumno-grid">${sinDivision.map(alumnoCard).join("")}</div>` : ""}
     </div>`;
 }
@@ -2451,13 +2458,13 @@ function AlumnoDetail(id) {
     ${reservas.length ? `
       <div class="block">
         <div class="block-head"><h3>Reservas</h3></div>
-        <div class="list">${reservas.map(reservaRow).join("")}</div>
+        <div class="list">${reservas.map((r) => reservaRow(r)).join("")}</div>
       </div>` : ""}
 
     ${resumenSalud(datosSalud)}
 
     <div class="block">
-      <div class="block-head"><h3>Hábitos</h3><a href="#/evidencias">Ver más →</a></div>
+      <div class="block-head"><h3>Hábitos</h3><a href="#/evidencias">Ver más</a></div>
       ${evidencias.length ? `<div class="list">${evidencias.map(evidenciaRow).join("")}</div>` : `<div class="empty">${a.habitosPremium ? "Todavía no hay registros." : "No tiene Hábitos Premium activo."}</div>`}
     </div>
   `;
@@ -2586,7 +2593,7 @@ function Agenda() {
 
     ${esStaff() ? `
     <details class="card panel" style="margin-top:26px;">
-      <summary style="cursor:pointer;font-family:var(--display);font-weight:600;font-size:.85rem;letter-spacing:.02em;text-transform:uppercase;color:var(--ink);">
+      <summary class="plegable">
         Generar horarios fijos de la semana
       </summary>
       <form data-action="generar-horarios" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:18px;">
@@ -2886,7 +2893,7 @@ function Pagos() {
 
     <div class="block">
       <details class="card panel">
-        <summary style="cursor:pointer;font-family:var(--display);font-weight:600;font-size:.85rem;letter-spacing:.02em;text-transform:uppercase;color:var(--ink);">
+        <summary class="plegable">
           Poner el mismo día límite a todos
         </summary>
         <form data-action="dia-limite-todos" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:16px;">
@@ -2964,7 +2971,7 @@ function PlanesPago() {
             <ul>
               ${p.duraciones.map((d) => `
                 <li style="list-style:none;padding:0;margin-top:6px;">
-                  <div class="row-sub" style="text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">${esc(d.label)}</div>
+                  <div class="row-sub">${esc(d.label)}</div>
                   <div class="price" style="margin-bottom:8px;">${fmtMXN(d.real)}</div>
                   ${d.linkPago && mios.length
                     ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%;" data-action="pagar-mp"
@@ -3155,12 +3162,12 @@ function Duenos() {
     <div class="block">
       <div class="block-head"><h3>Fechas límite de pago</h3></div>
       ${vencidos.length ? `
-        <p style="font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--crit);margin-bottom:10px;">Vencidos — cobrar</p>
+        <p class="subtitulo mal">Vencidos, por cobrar</p>
         <div class="list" style="margin-bottom:18px;">
           ${vencidos.map(({ a, vence }) => filaCorte(a, `Venció ${fmtDate(vence)}`, "crit")).join("")}
         </div>` : ""}
       ${porVencer.length ? `
-        <p style="font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);margin-bottom:10px;">Vencen esta semana</p>
+        <p class="subtitulo espera">Vencen esta semana</p>
         <div class="list">
           ${porVencer.map(({ a, vence }) => filaCorte(a, `Límite ${fmtDate(vence)}`, "warn")).join("")}
         </div>` : ""}
