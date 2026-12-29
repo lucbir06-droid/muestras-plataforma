@@ -1,6 +1,6 @@
-import { Store, toYMD } from "./store.js?v=62";
-import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=62";
-import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=62";
+import { Store, toYMD } from "./store.js?v=63";
+import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=63";
+import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=63";
 
 /* =========================================================
    Millán Academy — app (panel interno)
@@ -14,12 +14,12 @@ import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js
      alumno → lo suyo (o de sus hijos): evidencias, agenda, reportes,
               suscripción, clases de prueba
 
-   Los "?v=62" en los imports de arriba son para que el navegador de
+   Los "?v=63" en los imports de arriba son para que el navegador de
    quien visita el sitio baje siempre la versión nueva de estos
    archivos, no una guardada de antes. Cuando edites CUALQUIER .js
    (este archivo, store.js, planes.js o
    supabase-client.js), subí ese número acá y en cada lugar donde
-   aparezca "?v=62" en el proyecto (app/index.html, store.js e
+   aparezca "?v=63" en el proyecto (app/index.html, store.js e
    index.html también lo usan).
    ========================================================= */
 
@@ -3082,6 +3082,28 @@ function Profes() {
 
 /* ---------------- dueños ---------------- */
 
+// lo cobrado en cada mes, del actual hacia atrás. El mes sale de la fecha del
+// pago, así que el "este mes" arranca solo en $0 cada día 1. El mes en curso
+// siempre viene primero, aunque todavía no tenga pagos.
+function cobradoPorMes(pagos, hoy = new Date()) {
+  const clave = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const meses = new Map();
+  const mes = (d) => {
+    const k = clave(d);
+    if (!meses.has(k)) meses.set(k, { clave: k, inicio: new Date(d.getFullYear(), d.getMonth(), 1), MXN: 0, USD: 0, pagos: 0 });
+    return meses.get(k);
+  };
+  mes(hoy);
+  for (const p of pagos) {
+    if (p.estado !== "pagado" || (p.moneda !== "MXN" && p.moneda !== "USD")) continue;
+    const m = mes(parseFecha(p.fecha));
+    m[p.moneda] += p.monto;
+    m.pagos += 1;
+  }
+  const actual = clave(hoy);
+  return [...meses.values()].filter((m) => m.clave <= actual).sort((a, b) => b.clave.localeCompare(a.clave));
+}
+
 function Duenos() {
   const alumnos = Store.alumnosActivos();
   const pagos = Store.pagos();
@@ -3095,6 +3117,9 @@ function Duenos() {
     .sort((x, y) => x.vence - y.vence);
   const ingresosMXN = pagos.filter((p) => p.estado === "pagado" && p.moneda === "MXN").reduce((s, p) => s + p.monto, 0);
   const ingresosUSD = pagos.filter((p) => p.estado === "pagado" && p.moneda === "USD").reduce((s, p) => s + p.monto, 0);
+  const meses = cobradoPorMes(pagos);
+  const esteMes = meses[0];
+  const nombreMes = (m) => m.inicio.toLocaleDateString("es-MX", { month: "long", year: "numeric" }).replace(/^./, (l) => l.toUpperCase());
   const pendientes = pagos.filter((p) => p.estado === "pendiente");
   const totalPendienteMXN = pendientes.filter((p) => p.moneda === "MXN").reduce((s, p) => s + p.monto, 0);
   const nuevosDelMes = alumnos.filter((a) => daysAgo(a.alta) <= 30).length;
@@ -3120,8 +3145,8 @@ function Duenos() {
     </div>` : ""}
 
     <div class="stats">
-      <div class="card stat"><span class="n">${fmtMoney(ingresosMXN, "MXN")}</span><span class="l">Cobrado (MXN)</span></div>
-      <div class="card stat"><span class="n">${fmtMoney(ingresosUSD, "USD")}</span><span class="l">Cobrado (USD)</span></div>
+      <div class="card stat"><span class="n">${fmtMoney(esteMes.MXN, "MXN")}</span><span class="l">Cobrado este mes (MXN)</span></div>
+      <div class="card stat"><span class="n">${fmtMoney(esteMes.USD, "USD")}</span><span class="l">Cobrado este mes (USD)</span></div>
       <div class="card stat"><span class="n">${fmtMoney(totalPendienteMXN, "MXN")}</span><span class="l">Por cobrar (MXN)</span></div>
       <div class="card stat"><span class="n">${nuevosDelMes}</span><span class="l">Alumnos nuevos (30 días)</span></div>
     </div>
@@ -3140,6 +3165,20 @@ function Duenos() {
           ${porVencer.map(({ a, vence }) => filaCorte(a, `Límite ${fmtDate(vence)}`, "warn")).join("")}
         </div>` : ""}
     </div>` : ""}
+
+    <div class="block">
+      <div class="block-head"><h3>Cobrado por mes</h3></div>
+      <div class="list">
+        ${meses.map((m, i) => `
+          <div class="row-card">
+            <div class="grow">
+              <div class="row-title">${nombreMes(m)}</div>
+              <div class="row-sub">${i === 0 ? "Este mes · " : ""}${m.pagos} ${m.pagos === 1 ? "pago" : "pagos"}${m.USD ? ` · ${fmtMoney(m.USD, "USD")}` : ""}</div>
+            </div>
+            <b>${fmtMoney(m.MXN, "MXN")}</b>
+          </div>`).join("")}
+      </div>
+    </div>
 
     <div class="block">
       <div class="block-head"><h3>Estado de resultados</h3></div>
