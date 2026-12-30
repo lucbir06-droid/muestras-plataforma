@@ -467,6 +467,12 @@ create table if not exists public.datos_salud (
   fuente text not null default 'Apple Health',
   creado_en timestamptz not null default now()
 );
+-- "datos": el desglose de cada entrenamiento (horario, calorías, distancia,
+-- pulso y vueltas). "peso" (kg) y "estatura" (cm) los anota la familia.
+alter table public.datos_salud add column if not exists datos jsonb;
+alter table public.datos_salud drop constraint if exists datos_salud_tipo_check;
+alter table public.datos_salud add constraint datos_salud_tipo_check
+  check (tipo in ('calorias', 'sueno', 'pasos', 'entrenamiento', 'peso', 'estatura'));
 -- Índice SIN condición (where): con uno parcial, el upsert de la app
 -- (on_conflict=alumno_id,platform_id) falla con "there is no unique or
 -- exclusion constraint matching the ON CONFLICT specification".

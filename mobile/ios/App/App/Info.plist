@@ -11,7 +11,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>La app te deja elegir una foto de tu galería para el check-in o para subir una evidencia, y una foto o un video para el Coach IA.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Millán Academy lee tus calorías, sueño, pasos y entrenamientos de Salud para que tu profe pueda ver tu progreso físico junto con tus hábitos.</string>
+	<string>Millán Academy lee tus calorías, sueño, pasos, entrenamientos y el ritmo cardiaco durante ellos para que tú y tu profe vean tu progreso físico junto con tus hábitos.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Millán Academy no escribe datos en Salud — esto queda sin usar.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

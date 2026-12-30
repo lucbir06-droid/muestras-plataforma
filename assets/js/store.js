@@ -12,7 +12,7 @@
    panel (costos fijos para el punto de equilibrio).
    ========================================================= */
 
-import { sb } from "./supabase-client.js?v=66";
+import { sb } from "./supabase-client.js?v=67";
 
 const DB_KEY = "millan_academy_v3";
 
@@ -141,7 +141,7 @@ const mapMensaje = (r) => ({
 });
 const mapDatoSalud = (r) => ({
   id: r.id, alumnoId: r.alumno_id, tipo: r.tipo, fecha: r.fecha, valor: Number(r.valor),
-  detalle: r.detalle, platformId: r.platform_id, fuente: r.fuente,
+  detalle: r.detalle, platformId: r.platform_id, fuente: r.fuente, datos: r.datos || null,
 });
 
 const TABLAS = {
@@ -611,10 +611,20 @@ export const Store = {
       const { error } = await sb.from("datos_salud")
         .upsert(entrenamientos.map((w) => ({
           alumno_id: alumnoId, tipo: "entrenamiento", fecha: w.fecha, valor: w.valor,
-          detalle: w.detalle, platform_id: w.platformId, fuente: "Apple Health",
+          detalle: w.detalle, platform_id: w.platformId, fuente: "Apple Health", datos: w.datos,
         })), { onConflict: "alumno_id,platform_id" });
       if (error) throw error;
     }
+    await cargar("datosSalud");
+  },
+  datoSalud(id) { return C.datosSalud.find((d) => d.id === id) || null; },
+  // peso (kg) y estatura (cm) a mano. El id lleva la cuenta que lo anotó: cada
+  // quien solo puede corregir lo suyo (ver "datos_salud actualizar")
+  async guardarMedidas(alumnoId, { peso, estatura }, userId, fecha) {
+    const filas = [["peso", peso], ["estatura", estatura]].filter(([, valor]) => valor)
+      .map(([tipo, valor]) => ({ alumno_id: alumnoId, tipo, fecha, valor, platform_id: `${tipo}|${fecha}|${userId}`, fuente: "Manual" }));
+    const { error } = await sb.from("datos_salud").upsert(filas, { onConflict: "alumno_id,platform_id" });
+    if (error) throw error;
     await cargar("datosSalud");
   },
 

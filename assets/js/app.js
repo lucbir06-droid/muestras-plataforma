@@ -1,6 +1,6 @@
-import { Store, toYMD } from "./store.js?v=66";
-import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=66";
-import { sb, enlaceCorreo, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=66";
+import { Store, toYMD } from "./store.js?v=67";
+import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=67";
+import { sb, enlaceCorreo, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=67";
 
 /* =========================================================
    Millán Academy — app (panel interno)
@@ -14,12 +14,12 @@ import { sb, enlaceCorreo, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supa
      alumno → lo suyo (o de sus hijos): evidencias, agenda, reportes,
               suscripción, clases de prueba
 
-   Los "?v=66" en los imports de arriba son para que el navegador de
+   Los "?v=67" en los imports de arriba son para que el navegador de
    quien visita el sitio baje siempre la versión nueva de estos
    archivos, no una guardada de antes. Cuando edites CUALQUIER .js
    (este archivo, store.js, planes.js o
    supabase-client.js), subí ese número acá y en cada lugar donde
-   aparezca "?v=66" en el proyecto (app/index.html, store.js e
+   aparezca "?v=67" en el proyecto (app/index.html, store.js e
    index.html también lo usan).
    ========================================================= */
 
@@ -1694,7 +1694,7 @@ async function sincronizarAppleSalud(alumnoId) {
   const disponible = await HealthKit.isAvailable();
   if (!disponible.available) throw new Error("Este dispositivo no tiene Salud/Health Connect disponible");
 
-  await HealthKit.requestAuthorization({ read: ["steps", "calories", "sleep", "workouts"] });
+  await HealthKit.requestAuthorization({ read: ["steps", "calories", "sleep", "workouts", "heartRate"] });
 
   const hoy = new Date();
   const desde = new Date(hoy.getTime() - 7 * 86400000);
@@ -1711,33 +1711,93 @@ async function sincronizarAppleSalud(alumnoId) {
   }
 
   // el sueño no se puede agregar por día directo (ver docs del plugin) — se
-  // suma a mano, en minutos, sin contar los tramos "despierto"/"en la cama"
+  // suma a mano, en minutos, sin contar los tramos "despierto"/"en la cama".
+  // La noche cuenta para el día en que uno DESPIERTA: lo que empieza después
+  // de las 6 p.m. es del día siguiente. Si se usara el día en que empieza cada
+  // tramo, una noche que cruza la medianoche se partiría en dos días y el
+  // promedio saldría a la mitad.
   try {
-    const { samples } = await HealthKit.readSamples({ dataType: "sleep", startDate: desde.toISOString(), endDate: hoy.toISOString(), limit: 500 });
-    const porDia = new Map();
-    for (const s of samples) {
-      if (s.sleepState === "awake" || s.sleepState === "inBed") continue;
-      const dia = toYMD(new Date(s.startDate));
-      const minutos = (new Date(s.endDate) - new Date(s.startDate)) / 60000;
-      porDia.set(dia, (porDia.get(dia) || 0) + minutos);
+    const noches = Array.from({ length: 7 }, (_, n) => toYMD(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - n)));
+    const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 7, 18);
+    const { samples } = await HealthKit.readSamples({ dataType: "sleep", startDate: inicio.toISOString(), endDate: hoy.toISOString(), limit: 3000 });
+    const porNoche = new Map();
+    for (const m of samples) {
+      if (m.sleepState === "awake" || m.sleepState === "inBed") continue;
+      const ini = new Date(m.startDate).getTime(), fin = new Date(m.endDate).getTime();
+      const noche = toYMD(new Date(ini + 6 * 3600000));
+      if (noches.includes(noche) && fin > ini) porNoche.set(noche, [...(porNoche.get(noche) || []), [ini, fin]]);
     }
-    for (const [fecha, minutos] of porDia) diarios.push({ tipo: "sueno", fecha, valor: Math.round(minutos) });
+    if (porNoche.size) for (const noche of noches) {
+      const minutos = Math.round(minutosSinRepetir(porNoche.get(noche) || []));
+      // en 0 solo se guarda para corregir una noche que quedó mal registrada
+      if (minutos || Store.datosSaludDe(alumnoId).some((d) => d.tipo === "sueno" && d.fecha === noche)) {
+        diarios.push({ tipo: "sueno", fecha: noche, valor: minutos });
+      }
+    }
   } catch (err) { console.warn("No se pudo leer el sueño de Salud:", err); fallos.push("sleep"); }
 
   let entrenamientos = [];
   try {
     const desdeEntrenos = new Date(hoy.getTime() - 30 * 86400000);
     const { workouts } = await HealthKit.queryWorkouts({ startDate: desdeEntrenos.toISOString(), endDate: hoy.toISOString(), limit: 50 });
-    entrenamientos = workouts.map((w) => ({
-      fecha: toYMD(new Date(w.startDate)),
-      valor: Math.round(w.duration / 60),
-      detalle: w.workoutType,
-      platformId: w.platformId || `${w.startDate}|${w.workoutType}`,
-    }));
+    const guardados = new Map(Store.datosSaludDe(alumnoId).filter((d) => d.tipo === "entrenamiento").map((d) => [d.platformId, d.datos]));
+    entrenamientos = workouts.map((w) => {
+      const platformId = w.platformId || `${w.startDate}|${w.workoutType}`;
+      const datos = { inicio: w.startDate, fin: w.endDate };
+      if (w.totalEnergyBurned) datos.kcal = Math.round(w.totalEnergyBurned);
+      if (w.totalDistance) datos.metros = Math.round(w.totalDistance);
+      if (w.sourceName) datos.origen = w.sourceName;
+      const vueltas = (w.workoutEvents || []).filter((v) => v.type === "lap" && v.durationSeconds >= 1);
+      if (vueltas.length > 1) datos.vueltas = vueltas.slice(0, 60).map((v) => ({ seg: Math.round(v.durationSeconds), ...(v.distanceMeters ? { metros: Math.round(v.distanceMeters) } : {}) }));
+      if (guardados.get(platformId)?.fc) datos.fc = guardados.get(platformId).fc;
+      return { fecha: toYMD(new Date(w.startDate)), valor: Math.round(w.duration / 60), detalle: w.workoutType, platformId, datos };
+    });
+    // el ritmo cardiaco se pide por entrenamiento, y una sola vez: de cuatro en
+    // cuatro para no saturar el teléfono
+    const sinPulso = entrenamientos.filter((e) => !e.datos.fc && e.datos.fin).slice(0, 20);
+    for (let i = 0; i < sinPulso.length; i += 4) {
+      await Promise.all(sinPulso.slice(i, i + 4).map(async (e) => {
+        try {
+          const { samples } = await HealthKit.readSamples({ dataType: "heartRate", startDate: e.datos.inicio, endDate: e.datos.fin, limit: 5000 });
+          const fc = resumirPulso(samples, new Date(e.datos.inicio).getTime());
+          if (fc) e.datos.fc = fc;
+        } catch (err) { console.warn("No se pudo leer el ritmo cardiaco:", err); }
+      }));
+    }
   } catch (err) { console.warn("No se pudieron leer los entrenamientos de Salud:", err); fallos.push("workouts"); }
 
   await Store.sincronizarSalud(alumnoId, diarios, entrenamientos);
   return { diarios: diarios.length, entrenamientos: entrenamientos.length, fallos };
+}
+
+// minutos cubiertos por los tramos, sin contar dos veces lo que se encima
+// (el iPhone y el reloj pueden registrar la misma noche)
+function minutosSinRepetir(tramos) {
+  let total = 0, hasta = 0;
+  for (const [ini, fin] of [...tramos].sort((a, b) => a[0] - b[0])) {
+    if (fin > hasta) { total += fin - Math.max(ini, hasta); hasta = fin; }
+  }
+  return total / 60000;
+}
+
+// de cientos de lecturas del reloj a lo que se guarda: promedio, máximo,
+// mínimo y una serie de hasta 40 puntos [minuto, latidos] para la gráfica
+function resumirPulso(muestras, inicio) {
+  const lecturas = muestras.filter((m) => m.value > 0)
+    .map((m) => [(new Date(m.startDate).getTime() - inicio) / 60000, m.value]).sort((a, b) => a[0] - b[0]);
+  if (!lecturas.length) return null;
+  const valores = lecturas.map((l) => l[1]);
+  const media = (arr) => Math.round(arr.reduce((t, v) => t + v, 0) / arr.length);
+  const paso = Math.max(1, lecturas[lecturas.length - 1][0] / 40);
+  const grupos = new Map();
+  for (const [min, bpm] of lecturas) {
+    const g = Math.floor(Math.max(min, 0) / paso);
+    grupos.set(g, [...(grupos.get(g) || []), bpm]);
+  }
+  return {
+    prom: media(valores), max: Math.round(Math.max(...valores)), min: Math.round(Math.min(...valores)),
+    serie: [...grupos].map(([g, v]) => [Math.round(g * paso), media(v)]),
+  };
 }
 
 // resultado de la última sincronización por alumno: se queda escrito en la
@@ -1750,30 +1810,151 @@ function textoSalud({ diarios, entrenamientos, fallos }) {
   return `Sincronizado: ${diarios} datos diarios y ${entrenamientos} entrenamientos.`;
 }
 
-// resumen de lo último que llegó de Apple Salud/Health Connect para un
-// alumno: promedio diario de pasos/calorías/sueño (últimos días sincronizados)
-// y sus entrenamientos más recientes
+// nombres de Apple Salud en español; lo que no esté aquí sale como "Entrenamiento"
+const NOMBRES_ENTRENO = {
+  soccer: "Fútbol", strengthTraining: "Fuerza", traditionalStrengthTraining: "Fuerza", functionalStrengthTraining: "Fuerza funcional",
+  weightlifting: "Pesas", coreTraining: "Core", highIntensityIntervalTraining: "Intervalos de alta intensidad", crossTraining: "Entrenamiento cruzado",
+  mixedCardio: "Cardio", running: "Carrera", runningTreadmill: "Carrera en caminadora", walking: "Caminata", hiking: "Senderismo",
+  cycling: "Bicicleta", bikingStationary: "Bicicleta fija", swimming: "Natación", swimmingPool: "Natación", swimmingOpenWater: "Natación en aguas abiertas",
+  elliptical: "Elíptica", rowing: "Remo", rowingMachine: "Remo", stairClimbing: "Escaladora", stairs: "Escaleras", stepTraining: "Step", jumpRope: "Saltar la cuerda",
+  yoga: "Yoga", pilates: "Pilates", flexibility: "Flexibilidad", stretching: "Estiramientos", cooldown: "Vuelta a la calma",
+  preparationAndRecovery: "Preparación y recuperación", mindAndBody: "Cuerpo y mente", basketball: "Básquetbol", volleyball: "Voleibol",
+  handball: "Balonmano", tennis: "Tenis", tableTennis: "Tenis de mesa", baseball: "Béisbol", americanFootball: "Futbol americano", boxing: "Box",
+  kickboxing: "Kickboxing", martialArts: "Artes marciales", gymnastics: "Gimnasia", trackAndField: "Atletismo", dance: "Baile", cardioDance: "Baile",
+};
+const nombreEntreno = (e) => NOMBRES_ENTRENO[e.detalle] || "Entrenamiento";
+const horasMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`);
+const minSeg = (seg) => `${Math.floor(seg / 60)}:${String(Math.round(seg) % 60).padStart(2, "0")}`;
+const kilometros = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m} m`);
+const horaCorta = (iso) => new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false });
+
+// lo del reloj ya resumido: últimos 7 días con dato de cada tipo (el 0 de
+// sueño es una noche corregida, no una noche sin dormir)
+function saludReciente(datos) {
+  const ultimos = (tipo) => datos.filter((d) => d.tipo === tipo && d.valor > 0).slice(0, 7);
+  const promedio = (arr) => (arr.length ? Math.round(arr.reduce((t, d) => t + d.valor, 0) / arr.length) : null);
+  const noches = ultimos("sueno");
+  return {
+    pasos: promedio(ultimos("pasos")), calorias: promedio(ultimos("calorias")), sueno: promedio(noches), noches,
+    entrenos: datos.filter((d) => d.tipo === "entrenamiento")
+      .sort((a, b) => (b.datos?.inicio || b.fecha).localeCompare(a.datos?.inicio || a.fecha)),
+  };
+}
+
 function resumenSalud(datos) {
-  if (!datos.length) return "";
-  const porTipo = (tipo) => datos.filter((d) => d.tipo === tipo);
-  const promedio = (arr) => (arr.length ? Math.round(arr.reduce((s, d) => s + d.valor, 0) / arr.length) : null);
-  const pasos = promedio(porTipo("pasos"));
-  const calorias = promedio(porTipo("calorias"));
-  const sueno = promedio(porTipo("sueno"));
-  const entrenos = porTipo("entrenamiento").slice(0, 5);
+  const { pasos, calorias, sueno, noches, entrenos } = saludReciente(datos);
+  if (pasos === null && calorias === null && sueno === null && !entrenos.length) return "";
   return `
     <div class="block">
       <div class="block-head"><h3>Apple Salud</h3></div>
       <div class="stats">
         ${pasos !== null ? `<div class="card stat"><span class="n">${pasos.toLocaleString("es-MX")}</span><span class="l">Pasos · promedio diario</span></div>` : ""}
         ${calorias !== null ? `<div class="card stat"><span class="n">${calorias}</span><span class="l">Calorías · promedio diario</span></div>` : ""}
-        ${sueno !== null ? `<div class="card stat"><span class="n">${Math.floor(sueno / 60)}h ${sueno % 60}m</span><span class="l">Sueño · promedio</span></div>` : ""}
+        ${sueno !== null ? `<div class="card stat"><span class="n">${horasMin(sueno)}</span><span class="l">Sueño · promedio por noche<br/>Última: ${horasMin(noches[0].valor)}, ${fmtDate(noches[0].fecha)}</span></div>` : ""}
       </div>
       ${entrenos.length ? `
-      <div class="list" style="margin-top:12px;">
-        ${entrenos.map((e) => `
-          <div class="row-card"><div class="grow"><div class="row-title">${esc(e.detalle || "Entrenamiento")}</div><div class="row-sub">${fmtDate(e.fecha)} · ${e.valor} min</div></div></div>`).join("")}
+      <p class="row-sub" style="margin-bottom:10px;">Toca un entrenamiento para ver su desglose.</p>
+      <div class="list">${entrenos.slice(0, 10).map((e) => entrenoRow(e, noches)).join("")}</div>` : ""}
+    </div>`;
+}
+
+function entrenoRow(e, noches) {
+  const d = e.datos || {};
+  const fc = d.fc;
+  const ritmo = d.metros >= 500 && /running|walking|hiking/i.test(e.detalle || "") ? (e.valor * 60) / (d.metros / 1000) : null;
+  const noche = noches.find((n) => n.fecha === e.fecha);
+  const cifras = [
+    ["Duración", horasMin(e.valor)],
+    d.inicio && ["Horario", `${horaCorta(d.inicio)} a ${horaCorta(d.fin)}`],
+    d.kcal && ["Calorías activas", `${d.kcal} kcal`],
+    d.metros && ["Distancia", kilometros(d.metros)],
+    ritmo && ["Ritmo", `${minSeg(ritmo)} por km`],
+    fc && ["Pulso promedio", `${fc.prom} lpm`],
+    fc && ["Pulso máximo", `${fc.max} lpm`],
+    fc && ["Pulso mínimo", `${fc.min} lpm`],
+    noche && ["Sueño de esa noche", horasMin(noche.valor)],
+  ].filter(Boolean);
+  const conCoach = esAlumno() && coachIaDisponible() && Store.alumno(e.alumnoId)?.coachIa;
+  return `
+    <details class="entreno">
+      <summary><span class="grow"><b class="row-title">${esc(nombreEntreno(e))}</b><span class="row-sub">${fmtDate(e.fecha)} · ${horasMin(e.valor)}</span></span></summary>
+      <dl class="entreno-cifras">${cifras.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      ${fc?.serie.length > 2 ? graficaPulso(fc) : `<p class="row-sub">${!d.inicio
+        ? "Este entrenamiento se trajo antes de que existiera el desglose. Vuelve a sincronizar desde la app para completarlo."
+        : "Sin pulso registrado. Si entrenaste con reloj, activa Frecuencia cardiaca para Millán Academy en la app Salud y vuelve a sincronizar."}</p>`}
+      ${d.vueltas ? `<div class="entreno-vueltas"><b>Vueltas</b><ol>${d.vueltas.map((v) => `<li>${minSeg(v.seg)}${v.metros ? ` · ${kilometros(v.metros)}` : ""}</li>`).join("")}</ol></div>` : ""}
+      ${d.origen ? `<p class="row-sub">Registrado con ${esc(d.origen)}</p>` : ""}
+      ${conCoach ? `<button type="button" class="btn btn-ghost btn-sm" data-action="entreno-al-coach" data-id="${e.id}">Preguntarle al Coach IA</button>` : ""}
+    </details>`;
+}
+
+// pulso a lo largo del entrenamiento; al tocarla se lee cada punto
+function graficaPulso({ serie, min, max }) {
+  const piso = Math.floor(Math.min(min, ...serie.map((p) => p[1])) / 10) * 10, techo = Math.ceil(max / 10) * 10;
+  const ultimo = serie[serie.length - 1][0] || 1;
+  const x = (m) => ((m / ultimo) * 100).toFixed(2), y = (b) => (100 - ((b - piso) / (techo - piso || 1)) * 100).toFixed(2);
+  const linea = serie.map(([m, b], i) => `${i ? "L" : "M"}${x(m)} ${y(b)}`).join("");
+  return `
+    <figure class="pulso">
+      <figcaption>Pulso durante el entrenamiento <output>Toca la gráfica para ver cada minuto</output></figcaption>
+      <div class="pulso-caja"><span class="pulso-ejes"><i>${techo}</i><i>${piso}</i></span>
+        <div class="pulso-plano" data-serie="${esc(JSON.stringify(serie))}">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${linea}L100 100L${x(serie[0][0])} 100Z"/><path class="linea" d="${linea}"/></svg>
+          <span class="pulso-guia" hidden></span>
+        </div></div>
+      <div class="pulso-tiempo"><span>0 min</span><span>${ultimo} min</span></div>
+      <details class="pulso-tabla"><summary>Ver los datos</summary><ul>${serie.map(([m, b]) => `<li>Min ${m}: ${b} lpm</li>`).join("")}</ul></details>
+    </figure>`;
+}
+for (const tipo of ["pointermove", "pointerdown"]) document.addEventListener(tipo, (e) => {
+  const plano = e.target.closest?.(".pulso-plano");
+  if (!plano) return;
+  const serie = JSON.parse(plano.dataset.serie), caja = plano.getBoundingClientRect();
+  const minuto = ((e.clientX - caja.left) / caja.width) * serie[serie.length - 1][0];
+  const [m, bpm] = serie.reduce((a, b) => (Math.abs(b[0] - minuto) < Math.abs(a[0] - minuto) ? b : a));
+  const guia = plano.querySelector(".pulso-guia");
+  guia.hidden = false;
+  guia.style.left = `${(m / serie[serie.length - 1][0]) * 100}%`;
+  plano.closest(".pulso").querySelector("output").textContent = `${bpm} lpm en el minuto ${m}`;
+});
+
+// un entrenamiento en palabras, para el Coach IA
+function entrenoEnTexto(e) {
+  const d = e.datos || {};
+  return [`${nombreEntreno(e)}, ${fmtDate(e.fecha)}, ${e.valor} min`, d.kcal && `${d.kcal} kcal activas`, d.metros && kilometros(d.metros),
+    d.fc && `pulso promedio ${d.fc.prom}, máximo ${d.fc.max} y mínimo ${d.fc.min} lpm`].filter(Boolean).join(", ");
+}
+
+/* ---------------- peso y estatura ----------------
+   Los anota la familia (o el dueño) y queda el historial. Aquí nunca se
+   califican ni se manda el peso al Coach IA: casi todos son menores. */
+function PesoEstatura(a) {
+  const datos = Store.datosSaludDe(a.id);
+  const de = (tipo) => datos.filter((d) => d.tipo === tipo);
+  const peso = de("peso"), estatura = de("estatura");
+  const puede = esAlumno() || esDueno();
+  if (!puede && !peso.length && !estatura.length) return "";
+  const num = (v) => v.toLocaleString("es-MX", { maximumFractionDigits: 1 });
+  const crecio = estatura.length > 1 ? estatura[0].valor - estatura[estatura.length - 1].valor : 0;
+  const historial = [...peso, ...estatura].sort((x, y) => y.fecha.localeCompare(x.fecha));
+  return `
+    <div class="block">
+      <div class="block-head"><h3>Peso y estatura${esAlumno() && Store.alumnos().length > 1 ? ` · ${esc(a.nombre)}` : ""}</h3></div>
+      ${historial.length ? `<div class="stats">
+        <div class="card stat"><span class="n">${estatura.length ? `${num(estatura[0].valor)} cm` : "—"}</span><span class="l">Estatura${estatura.length ? ` · ${fmtDate(estatura[0].fecha)}` : ""}${crecio > 0 ? `<br/>Creció ${num(crecio)} cm desde ${fmtDateLong(estatura[estatura.length - 1].fecha)}` : ""}</span></div>
+        <div class="card stat"><span class="n">${peso.length ? `${num(peso[0].valor)} kg` : "—"}</span><span class="l">Peso${peso.length ? ` · ${fmtDate(peso[0].fecha)}` : ""}</span></div>
       </div>` : ""}
+      ${puede ? `
+      <form class="card" data-action="guardar-medidas" data-alumno="${a.id}" style="max-width:460px;">
+        <div class="field-row">
+          <div class="field"><label for="est-${a.id}">Estatura (cm)</label><input id="est-${a.id}" name="estatura" type="number" inputmode="decimal" min="80" max="230" step="0.1" placeholder="Ej. 165" /></div>
+          <div class="field"><label for="peso-${a.id}">Peso (kg)</label><input id="peso-${a.id}" name="peso" type="number" inputmode="decimal" min="15" max="180" step="0.1" placeholder="Ej. 55" /></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="submit">Guardar medidas</button>
+        <p class="row-sub" style="margin-top:10px;">Los ven ${esAlumno() ? "tu familia" : "la familia"} y los profes. Puedes llenar solo uno.</p>
+      </form>` : ""}
+      ${historial.length > 2 ? `<details style="margin-top:14px;"><summary class="row-sub" style="cursor:pointer;">Ver historial</summary>
+        <div class="list">${historial.map((d) => `<div class="row-card"><div class="grow">${d.tipo === "peso" ? "Peso" : "Estatura"}: ${num(d.valor)} ${d.tipo === "peso" ? "kg" : "cm"}</div><span class="row-sub">${fmtDateLong(d.fecha)}</span></div>`).join("")}</div></details>` : ""}
     </div>`;
 }
 
@@ -1794,16 +1975,17 @@ function Evidencias() {
         <b>entrenamiento</b>, <b>recuperación</b> o <b>nutrición</b>. Queda guardado con
         foto, fecha y comentario para que el profe lo revise.
       </p>
-      ${HealthKit ? alumnosPremium.map((a) => `
+      ${alumnosPremium.map((a) => `${HealthKit ? `
         <div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
           <div class="grow">
             <div class="row-title" style="font-size:.92rem;">Apple Salud${alumnosPremium.length > 1 ? ` · ${esc(a.nombre)}` : ""}</div>
-            <div class="row-sub">Trae calorías, sueño, pasos y entrenamientos de tu reloj.</div>
+            <div class="row-sub">Trae sueño, pasos, calorías y entrenamientos con su pulso.</div>
           </div>
           <button class="btn btn-ghost btn-sm" type="button" data-action="sincronizar-salud" data-alumno="${a.id}">Conectar / sincronizar</button>
           ${estadoSalud[a.id] ? `<div class="row-sub" style="flex-basis:100%;">${esc(estadoSalud[a.id])}</div>` : ""}
-        </div>
-        ${resumenSalud(Store.datosSaludDe(a.id))}`).join("") : ""}
+        </div>` : ""}
+        ${resumenSalud(Store.datosSaludDe(a.id))}
+        ${PesoEstatura(a)}`).join("")}
       ${alumnosPremium.length ? `
       <form class="card" data-action="evidencia" style="max-width:460px;">
         <div class="field"><label>Alumno</label>
@@ -1995,6 +2177,8 @@ const COACH_SUGERENCIAS = [
   { titulo: "Antes del partido", texto: "Dame una rutina de calentamiento de portero para antes de un partido." },
 ];
 
+const COACH_DESCANSO = { titulo: "Mi descanso", texto: "¿Cómo dormí estos días y cómo ajusto mi entrenamiento de esta semana?" };
+
 function coachIaDisponible() {
   if (ES_APP_NATIVA && !COACH_IA_EN_APP) return false;
   return esStaff() || Store.alumnos().some((a) => a.coachIa);
@@ -2078,12 +2262,38 @@ function coachMensajeHtml(m, i) {
   </div>`;
 }
 
+// Sueño, actividad y entrenamientos del reloj para el Coach IA. Apagado hasta
+// que la familia lo prende (son datos de salud, casi siempre de un menor, que
+// salen a Anthropic); el staff no puede mandarlos. Sin nombre, peso ni estatura.
+function coachAlumnosConSalud() {
+  if (!esAlumno()) return [];
+  return Store.alumnos().filter((a) => a.coachIa && Store.datosSaludDe(a.id).some((d) => d.valor > 0 && !["peso", "estatura"].includes(d.tipo)));
+}
+function coachAlumnoSalud() {
+  const id = coachLeer("salud", null);
+  return coachAlumnosConSalud().find((a) => a.id === id) || null;
+}
+function coachSaludTexto() {
+  const a = coachAlumnoSalud();
+  if (!a) return "";
+  const r = saludReciente(Store.datosSaludDe(a.id));
+  return [
+    `Hoy es ${fmtDate(new Date())}.`,
+    r.noches.length && `Sueño por noche (día en que despertó): ${r.noches.map((n) => `${fmtDate(n.fecha)} ${horasMin(n.valor)}`).join("; ")}. Promedio ${horasMin(r.sueno)}.`,
+    r.pasos !== null && `Pasos, promedio diario: ${r.pasos}.`,
+    r.calorias !== null && `Calorías activas, promedio diario: ${r.calorias}.`,
+    r.entrenos.length && `Últimos entrenamientos:\n${r.entrenos.slice(0, 8).map((e) => `- ${entrenoEnTexto(e)}`).join("\n")}`,
+  ].filter(Boolean).join("\n");
+}
+
 function CoachIA() {
   if (!coachIaDisponible()) return coachIaEnMenu() ? ExtrasOferta() : `<div class="empty">Coach IA no está disponible para esta cuenta.</div>`;
   const convs = coachConvs();
   const conv = coachActiva();
   const mensajes = conv?.mensajes || [];
   const permiso = coachLeer("permiso", false);
+  const conSalud = coachAlumnosConSalud(), saludDe = coachAlumnoSalud();
+  const sugerencias = saludDe ? [COACH_DESCANSO, ...COACH_SUGERENCIAS] : COACH_SUGERENCIAS;
   return `
     <div class="coach ${coachIa.listaAbierta ? "lista-abierta" : ""}">
       <aside class="coach-lista">
@@ -2109,7 +2319,7 @@ function CoachIA() {
               <h3>¿Qué quieres mejorar hoy?</h3>
               <p class="coach-nota">Pregunta lo que sea de técnica o entrenamiento, o sube un video de una jugada. Complementa a tu profe, no lo sustituye.</p>
               <div class="coach-sugerencias">
-                ${COACH_SUGERENCIAS.map((s, i) => `<button type="button" data-coach="sugerencia" data-i="${i}"><b>${esc(s.titulo)}</b><span>${esc(s.texto)}</span></button>`).join("")}
+                ${sugerencias.map((s) => `<button type="button" data-coach="sugerencia" data-i="${COACH_SUGERENCIAS.indexOf(s)}"><b>${esc(s.titulo)}</b><span>${esc(s.texto)}</span></button>`).join("")}
               </div>
             </div>`}
           ${mensajes.map(coachMensajeHtml).join("")}
@@ -2128,6 +2338,11 @@ function CoachIA() {
               <input type="checkbox" name="permisoVideo" ${coachIa.permisoVideo ? "checked" : ""} required />
               <span>Si sale un menor, soy su papá o mamá o tengo su permiso.</span>
             </label>` : ""}
+          ${conSalud.map((a) => `
+            <label class="coach-permiso">
+              <input type="checkbox" data-coach-salud="${a.id}" ${saludDe?.id === a.id ? "checked" : ""} />
+              <span>Tomar en cuenta el sueño, la actividad y los entrenamientos${conSalud.length > 1 ? ` de ${esc(a.nombre)}` : ""} de Apple Salud. Se envían a Anthropic con cada pregunta.</span>
+            </label>`).join("")}
           <div class="coach-fila">
             ${coachAdjuntarHtml()}
             <textarea name="pregunta" id="coachTexto" rows="1" maxlength="2000" placeholder="${mensajes.length ? "Pregunta algo más…" : "Escribe tu pregunta…"}">${esc(coachIa.borrador)}</textarea>
@@ -2297,7 +2512,7 @@ async function handleCoachIa(form) {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/coach-ia`, {
       method: "POST",
       headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify(coachPeticion(conv, fotos)),
+      body: JSON.stringify({ ...coachPeticion(conv, fotos), salud: coachSaludTexto() }),
     });
     const fin = await coachLeerRespuesta(res, (texto) => {
       coachIa.parcial += texto;
@@ -2375,7 +2590,7 @@ document.addEventListener("click", async (e) => {
   }
   if (accion === "quitar-archivo") { coachIa.archivo = null; coachIa.permisoVideo = false; }
   if (accion === "sugerencia") {
-    const s = COACH_SUGERENCIAS[boton.dataset.i];
+    const s = COACH_SUGERENCIAS[boton.dataset.i] || COACH_DESCANSO;
     coachIa.borrador = s.texto;
     render();
     coachAjustarTexto();
@@ -2402,6 +2617,10 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.name === "permisoVideo") coachIa.permisoVideo = e.target.checked;
+  if (e.target.dataset?.coachSalud) {
+    coachEscribir("salud", e.target.checked ? e.target.dataset.coachSalud : null);
+    render();
+  }
   if (e.target.matches("[data-coach-archivo]") && e.target.files[0]) {
     coachIa.archivo = e.target.files[0];
     coachIa.menuAdjuntar = false;
@@ -2773,6 +2992,8 @@ function AlumnoDetail(id) {
         <div class="block-head"><h3>Reservas</h3></div>
         <div class="list">${reservas.map((r) => reservaRow(r)).join("")}</div>
       </div>` : ""}
+
+    ${PesoEstatura(a)}
 
     ${resumenSalud(datosSalud)}
 
@@ -4141,6 +4362,11 @@ view.addEventListener("submit", async (e) => {
     } else if (action === "guardar-contacto") {
       await Store.guardarContacto(form.dataset.alumno, { telefono: data.telefono.trim(), correo: data.correo.trim() });
       toast("Contacto guardado");
+    } else if (action === "guardar-medidas") {
+      const peso = Number(data.peso) || null, estatura = Number(data.estatura) || null;
+      if (!peso && !estatura) { toast("Escribe el peso o la estatura"); return; }
+      await Store.guardarMedidas(form.dataset.alumno, { peso, estatura }, perfil.id, toYMD(new Date()));
+      toast("Medidas guardadas");
     } else if (action === "comentar-habito") {
       await Store.comentarEvidencia(form.dataset.id, data.feedback.trim(), perfil.nombre);
       toast("Comentario guardado");
@@ -4466,6 +4692,16 @@ view.addEventListener("click", async (e) => {
       await Store.cambiarCoachIa(quitarCoachBtn.dataset.id, false);
       toast(`Coach IA desactivado para ${quitarCoachBtn.dataset.nombre}`);
       render();
+    }
+    const entrenoBtn = e.target.closest("[data-action='entreno-al-coach']");
+    if (entrenoBtn) {
+      const entreno = Store.datoSalud(entrenoBtn.dataset.id);
+      if (!entreno || coachIa.enviando) return;
+      coachConvs();
+      coachNueva();
+      coachIa.borrador = `Explícame este entrenamiento y dime qué sigue: ${entrenoEnTexto(entreno)}.`;
+      location.hash = "#/coach-ia";
+      return;
     }
     const saludBtn = e.target.closest("[data-action='sincronizar-salud']");
     if (saludBtn) {
