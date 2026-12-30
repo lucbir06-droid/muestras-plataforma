@@ -12,7 +12,7 @@
    panel (costos fijos para el punto de equilibrio).
    ========================================================= */
 
-import { sb } from "./supabase-client.js?v=67";
+import { sb } from "./supabase-client.js?v=68";
 
 const DB_KEY = "millan_academy_v3";
 
