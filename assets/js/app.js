@@ -1,6 +1,6 @@
-import { Store, toYMD } from "./store.js?v=68";
-import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=68";
-import { sb, enlaceCorreo, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=68";
+import { Store, toYMD } from "./store.js?v=69";
+import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=69";
+import { sb, enlaceCorreo, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=69";
 
 /* =========================================================
    Millán Academy — app (panel interno)
@@ -14,12 +14,12 @@ import { sb, enlaceCorreo, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supa
      alumno → lo suyo (o de sus hijos): evidencias, agenda, reportes,
               suscripción, clases de prueba
 
-   Los "?v=68" en los imports de arriba son para que el navegador de
+   Los "?v=69" en los imports de arriba son para que el navegador de
    quien visita el sitio baje siempre la versión nueva de estos
    archivos, no una guardada de antes. Cuando edites CUALQUIER .js
    (este archivo, store.js, planes.js o
    supabase-client.js), subí ese número acá y en cada lugar donde
-   aparezca "?v=68" en el proyecto (app/index.html, store.js e
+   aparezca "?v=69" en el proyecto (app/index.html, store.js e
    index.html también lo usan).
    ========================================================= */
 
