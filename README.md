@@ -236,6 +236,35 @@ cambian en `assets/js/planes.js`, hay que cambiarlos también ahí.
 Mientras no esté conectado, el botón usa el link fijo de siempre y el dueño
 registra el pago a mano en **Pagos → Registrar un pago recibido**.
 
+### 9. Credencial del alumno y Apple Wallet
+
+`supabase/functions/wallet-pase/` arma la credencial (en la ficha del alumno y
+en **Mi suscripción**), firma el pase de Apple Wallet y revisa el QR.
+
+1. Correr la última sección de `supabase/schema.sql` (folio, foto y pases).
+2. Crear la función `wallet-pase` con **"Verify JWT" apagado**. Sin los secrets
+   de abajo ya funciona la credencial dentro de la app; solo falta Wallet.
+3. En developer.apple.com crear un **Pass Type ID** y su certificado. Secrets,
+   en texto PEM: `WALLET_CERT`, `WALLET_KEY` (la llave privada, nunca en el
+   repo) y `WALLET_WWDR` (el certificado intermedio de Apple que lo firmó).
+4. Un Cron cada 5 minutos: función `wallet-pase`, método POST, cuerpo
+   `{"accion":"revisar"}` y encabezado `x-cron-secret` igual a `CRON_SECRET`.
+   Es lo que cambia el pase cuando alguien paga o se le vence.
+
+El certificado de Apple se vence: hay que renovarlo y cambiar `WALLET_CERT`.
+
+### 10. Recuperar contraseña
+
+La entrada tiene "¿Olvidaste tu contraseña?": manda un correo con un enlace que
+abre `millanacademy.com/app/` para poner la nueva. En Supabase hace falta:
+
+1. **Authentication → URL Configuration**: agregar
+   `https://millanacademy.com/app/` en **Redirect URLs**.
+2. **Authentication → SMTP Settings**: activar SMTP propio. El correo de prueba
+   de Supabase solo les llega a los miembros del proyecto, no a las familias.
+   Con Resend: host `smtp.resend.com`, puerto `465`, usuario `resend`,
+   contraseña = la API Key, y un remitente del dominio ya verificado.
+
 ## App Store y Google Play
 
 Ya está armado el proyecto de la app nativa en [`mobile/`](mobile/) (con

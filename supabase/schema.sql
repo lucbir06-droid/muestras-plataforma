@@ -905,3 +905,140 @@ alter table public.ia_consultas enable row level security;
 drop policy if exists "ia_consultas dueno ve" on public.ia_consultas;
 create policy "ia_consultas dueno ve" on public.ia_consultas for select to authenticated
   using (public.es_dueno());
+
+-- ----------------------------------------------------------------
+-- CREDENCIAL Y APPLE WALLET — folio, foto y pases guardados
+-- ----------------------------------------------------------------
+-- Folio del alumno (se muestra como MA-0001). La primera vez se numera a
+-- los que ya están por fecha de alta; los nuevos toman el que sigue solos.
+create sequence if not exists public.alumnos_folio_seq;
+alter table public.alumnos add column if not exists folio int;
+with nuevos as (
+  select id, (select coalesce(max(folio), 0) from public.alumnos) + row_number() over (order by alta, id) as n
+  from public.alumnos where folio is null
+)
+update public.alumnos a set folio = nuevos.n from nuevos where a.id = nuevos.id;
+select setval('public.alumnos_folio_seq',
+  greatest((select coalesce(max(folio), 0) from public.alumnos), (select last_value from public.alumnos_folio_seq), 1),
+  exists (select 1 from public.alumnos) or (select is_called from public.alumnos_folio_seq));
+alter table public.alumnos alter column folio set default nextval('public.alumnos_folio_seq');
+create unique index if not exists alumnos_folio_key on public.alumnos (folio);
+grant usage on sequence public.alumnos_folio_seq to authenticated, service_role;
+
+-- Foto del alumno para su credencial. El bucket es PRIVADO (son menores):
+-- solo la función wallet-pase la guarda y la entrega.
+alter table public.alumnos add column if not exists foto_path text;
+insert into storage.buckets (id, name, public) values ('fotos-alumnos', 'fotos-alumnos', false)
+  on conflict (id) do update set public = false;
+
+-- Un renglón por alumno que ya abrió su credencial. auth_token es la clave
+-- con la que el iPhone pide su pase; qr_token es lo que lleva el QR; huella
+-- sirve para saber si el pase cambió desde el último aviso.
+-- Las dos tablas van SIN políticas: solo las usa la función wallet-pase.
+create table if not exists public.wallet_pases (
+  alumno_id uuid primary key references public.alumnos(id) on delete cascade,
+  auth_token text not null unique,
+  qr_token text not null unique,
+  huella text,
+  actualizado_en timestamptz not null default now()
+);
+alter table public.wallet_pases enable row level security;
+
+-- qué teléfonos tienen guardado el pase de cada alumno (los registra iOS)
+create table if not exists public.wallet_registros (
+  dispositivo text not null,
+  alumno_id uuid not null references public.wallet_pases(alumno_id) on delete cascade,
+  push_token text not null,
+  creado_en timestamptz not null default now(),
+  primary key (dispositivo, alumno_id)
+);
+create index if not exists wallet_registros_alumno on public.wallet_registros (alumno_id);
+alter table public.wallet_registros enable row level security;
+
+-- ----------------------------------------------------------------
+-- RESERVAR CLASE DE PRUEBA SIN CUENTA — formulario de la página
+-- ----------------------------------------------------------------
+-- La página pide la clase sin iniciar sesión y recibe un token; al crear la
+-- cuenta después, ese token liga la solicitud (y al alumno, si el dueño ya la
+-- había confirmado) con la cuenta nueva.
+alter table public.solicitudes add column if not exists correo text;
+alter table public.solicitudes add column if not exists token uuid not null default gen_random_uuid();
+alter table public.solicitudes add column if not exists alumno_id uuid references public.alumnos(id) on delete set null;
+
+-- Es la única puerta sin sesión: la tabla sigue cerrada para anon. Los topes
+-- son para que nadie la llene de solicitudes falsas.
+create or replace function public.pedir_clase_prueba(
+  p_nombre text, p_edad int, p_telefono text, p_correo text, p_sede text, p_mensaje text)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_nombre text := trim(coalesce(p_nombre, ''));
+  v_tel text := trim(coalesce(p_telefono, ''));
+  v_digitos text := regexp_replace(coalesce(p_telefono, ''), '\D', '', 'g');
+  v_correo text := nullif(lower(trim(coalesce(p_correo, ''))), '');
+  v_token uuid;
+begin
+  if length(v_nombre) not between 2 and 100 then raise exception 'Escribe el nombre del jugador'; end if;
+  if p_edad is null or p_edad not between 4 and 23 then raise exception 'La edad debe ser de 4 a 23 años'; end if;
+  if length(v_digitos) not between 10 and 15 or length(v_tel) > 30 then raise exception 'Escribe un teléfono de 10 dígitos'; end if;
+  if v_correo is not null and (length(v_correo) > 200 or v_correo !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$') then raise exception 'Revisa el correo'; end if;
+  if p_sede is null or p_sede not in ('Polanco', 'Metepec') then raise exception 'Elige una sede'; end if;
+
+  -- tocó dos veces "Reservar": devuelve la misma en vez de duplicarla
+  select token into v_token from public.solicitudes
+  where user_id is null and estado = 'pendiente' and lower(nombre) = lower(v_nombre)
+    and regexp_replace(coalesce(telefono, ''), '\D', '', 'g') = v_digitos and fecha > now() - interval '10 minutes'
+  limit 1;
+  if v_token is not null then return v_token; end if;
+
+  if (select count(*) from public.solicitudes where fecha > now() - interval '1 day'
+      and regexp_replace(coalesce(telefono, ''), '\D', '', 'g') = v_digitos) >= 5
+    or (select count(*) from public.solicitudes where user_id is null and fecha > now() - interval '1 hour') >= 60 then
+    raise exception 'Demasiadas solicitudes por ahora. Llámanos y te ayudamos';
+  end if;
+
+  insert into public.solicitudes (nombre, edad, telefono, correo, sede, mensaje, user_id)
+  values (v_nombre, p_edad, v_tel, v_correo, p_sede, left(trim(coalesce(p_mensaje, '')), 1000), null)
+  returning token into v_token;
+  return v_token;
+end;
+$$;
+revoke execute on function public.pedir_clase_prueba(text, int, text, text, text, text) from public;
+grant execute on function public.pedir_clase_prueba(text, int, text, text, text, text) to anon, authenticated;
+
+create or replace function public.ligar_solicitud(p_token uuid)
+returns boolean
+language plpgsql security definer set search_path = public
+as $$
+declare v_alumno uuid;
+begin
+  if auth.uid() is null or public.rol_actual() is distinct from 'alumno' then return false; end if;
+  update public.solicitudes set user_id = auth.uid()
+  where token = p_token and user_id is null
+  returning alumno_id into v_alumno;
+  if not found then return false; end if;
+  if v_alumno is not null then
+    insert into public.alumno_usuarios (alumno_id, user_id) values (v_alumno, auth.uid()) on conflict do nothing;
+  end if;
+  return true;
+end;
+$$;
+revoke execute on function public.ligar_solicitud(uuid) from public, anon;
+grant execute on function public.ligar_solicitud(uuid) to authenticated;
+
+-- Datos de contacto de las cuentas ligadas a un alumno (papá, mamá o él
+-- mismo). El correo vive en auth.users, que la app no puede leer; solo el dueño.
+create or replace function public.contacto_alumno(p_alumno uuid)
+returns table (nombre text, correo text, telefono text, pais text)
+language sql stable security definer set search_path = public
+as $$
+  select p.nombre, u.email::text, p.telefono, p.pais
+  from public.alumno_usuarios au
+  join auth.users u on u.id = au.user_id
+  left join public.perfiles p on p.id = au.user_id
+  where au.alumno_id = p_alumno and public.es_dueno()
+  order by au.creado_en;
+$$;
+revoke execute on function public.contacto_alumno(uuid) from public, anon;
+grant execute on function public.contacto_alumno(uuid) to authenticated;

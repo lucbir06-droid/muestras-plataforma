@@ -12,7 +12,7 @@
    panel (costos fijos para el punto de equilibrio).
    ========================================================= */
 
-import { sb } from "./supabase-client.js?v=64";
+import { sb } from "./supabase-client.js?v=66";
 
 const DB_KEY = "millan_academy_v3";
 
@@ -123,7 +123,7 @@ const mapEvidencia = (r) => ({
 });
 const mapSolicitud = (r) => ({
   id: r.id, nombre: r.nombre, edad: r.edad, telefono: r.telefono, pais: r.pais, zona: r.zona, sede: r.sede,
-  mensaje: r.mensaje, estado: r.estado, fecha: r.fecha, userId: r.user_id,
+  mensaje: r.mensaje, estado: r.estado, fecha: r.fecha, userId: r.user_id, correo: r.correo || "",
 });
 const mapInscripcion = (r) => ({
   id: r.id, nombre: r.nombre, telefono: r.telefono, planId: r.plan_id, duracionId: r.duracion_id,
@@ -303,6 +303,17 @@ export const Store = {
     if (error) throw error;
     await cargar("alumnos");
   },
+  async guardarContacto(alumnoId, { telefono, correo }) {
+    const { error } = await sb.from("alumnos").update({ telefono: telefono || null, correo: correo || null }).eq("id", alumnoId);
+    if (error) throw error;
+    await cargar("alumnos");
+  },
+  // cuentas ligadas al alumno, con su correo (solo le responde al dueño)
+  async contactoDe(alumnoId) {
+    const { data, error } = await sb.rpc("contacto_alumno", { p_alumno: alumnoId });
+    if (error) throw error;
+    return data || [];
+  },
   // el dueño prende/apaga un extra a mano (alumnos de prueba, o un pago que
   // no pasó por la app). Prendido a mano no vence; los pagos de Mercado Pago
   // ponen su fecha solos (webhook-mp).
@@ -445,16 +456,20 @@ export const Store = {
   // toda la app para esa cuenta sin tener que pedirle ningún código.
   async confirmarSolicitud(s) {
     const [fila] = await insertar("alumnos", {
-      nombre: s.nombre, sedes: [s.sede], telefono: s.telefono || null, avatar: iniciales(s.nombre),
+      nombre: s.nombre, sedes: [s.sede], telefono: s.telefono || null, correo: s.correo || null, avatar: iniciales(s.nombre),
     });
-    if (s.userId) {
-      const { error } = await sb.from("alumno_usuarios").insert({ alumno_id: fila.id, user_id: s.userId });
+    // alumno_id: si la pidió en la página y todavía no crea su cuenta, al
+    // crearla se liga sola (ligar_solicitud). La cuenta se lee de vuelta
+    // porque pudo crearla después de que se cargó esta lista.
+    const { data: guardada, error: errEstado } = await sb.from("solicitudes")
+      .update({ estado: "confirmada", alumno_id: fila.id }).eq("id", s.id).select("user_id").single();
+    if (errEstado) throw errEstado;
+    if (guardada.user_id) {
+      const { error } = await sb.from("alumno_usuarios").insert({ alumno_id: fila.id, user_id: guardada.user_id });
       if (error) throw error;
     }
-    const { error: errEstado } = await sb.from("solicitudes").update({ estado: "confirmada" }).eq("id", s.id);
-    if (errEstado) throw errEstado;
     await Promise.all(["alumnos", "solicitudes"].map(cargar));
-    return mapAlumno(fila);
+    return { ...mapAlumno(fila), conCuenta: !!guardada.user_id };
   },
 
   /* ---- inscripciones ---- */

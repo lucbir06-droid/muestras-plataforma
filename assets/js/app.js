@@ -1,6 +1,6 @@
-import { Store, toYMD } from "./store.js?v=64";
-import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=64";
-import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=64";
+import { Store, toYMD } from "./store.js?v=66";
+import { PLANES, EXTRAS, fmtMXN, encontrarDuracion } from "./planes.js?v=66";
+import { sb, enlaceCorreo, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js?v=66";
 
 /* =========================================================
    Millán Academy — app (panel interno)
@@ -14,12 +14,12 @@ import { sb, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-client.js
      alumno → lo suyo (o de sus hijos): evidencias, agenda, reportes,
               suscripción, clases de prueba
 
-   Los "?v=64" en los imports de arriba son para que el navegador de
+   Los "?v=66" en los imports de arriba son para que el navegador de
    quien visita el sitio baje siempre la versión nueva de estos
    archivos, no una guardada de antes. Cuando edites CUALQUIER .js
    (este archivo, store.js, planes.js o
    supabase-client.js), subí ese número acá y en cada lugar donde
-   aparezca "?v=64" en el proyecto (app/index.html, store.js e
+   aparezca "?v=66" en el proyecto (app/index.html, store.js e
    index.html también lo usan).
    ========================================================= */
 
@@ -36,6 +36,9 @@ let perfilError = false;
 // login recién exitoso con "ya había sesión, quiere cambiar de cuenta" y te
 // vuelva a cerrar la sesión que acabás de abrir.
 let autenticando = false;
+// abrió el enlace del correo para cambiar su contraseña: hasta que la guarde
+// (o cancele) solo se muestra ese formulario
+let recuperando = enlaceCorreo === "recuperar";
 
 const rol = () => perfil?.rol || "alumno";
 const esDueno = () => rol() === "dueño";
@@ -176,7 +179,10 @@ function errMsg(err) {
   const m = String(err?.message || err || "");
   if (/row-level security|permission|policy/i.test(m)) return "Tu cuenta no tiene permiso para hacer esto.";
   if (/C[oó]digo no v[aá]lido/i.test(m)) return "Ese código no es válido. Revísalo con la academia.";
-  return "No se pudo completar — revisa tu conexión e intenta de nuevo.";
+  window.maAnotar?.("no se pudo guardar", m); // el motivo real queda en la página de diagnóstico
+  if (/column|schema cache|does not exist|could not find/i.test(m)) return "Falta actualizar la base de datos de la academia. Avísale a quien administra la app.";
+  if (/load failed|failed to fetch|networkerror|network request failed/i.test(m)) return "No hay conexión. Revisa tu señal e intenta de nuevo.";
+  return "No se pudo completar. Intenta de nuevo.";
 }
 function alumnoOptions(selectedId) {
   return Store.alumnosActivos()
@@ -294,6 +300,9 @@ function currentFullPath() {
 }
 
 let ultimaRuta = null;
+let paseTrasEntrar = null;
+let avisoEnlace = false;
+let sesionLista = false; // hasta que init() lee la sesión guardada no se sabe si hay que mostrar la entrada
 function render() {
   const path = currentPath();
   renderNav(path);
@@ -327,6 +336,12 @@ function render() {
     const a = Store.alumno(id);
     title = a ? a.nombre : "Alumno";
     html = AlumnoDetail(id);
+  } else if (path.startsWith("/credencial/")) {
+    title = "Credencial";
+    html = Credencial(path.split("/")[2]);
+  } else if (path.startsWith("/pase/")) {
+    title = "Revisar pase";
+    html = PaseEscaneado(path.split("/")[2]);
   } else if (path === "/agenda") {
     title = "Agenda";
     html = Agenda();
@@ -376,6 +391,9 @@ function render() {
   // chat se redibuja cada pocos segundos y no debe parpadear ni saltar
   if (path !== ultimaRuta) {
     ultimaRuta = path;
+    if (path.startsWith("/alumnos/") && esDueno()) cargarContacto(path.split("/")[2]);
+    if (path.startsWith("/credencial/")) cargarCredencial(path.split("/")[2]);
+    if (path.startsWith("/pase/") && esStaff()) cargarPase(path.split("/")[2]);
     window.scrollTo(0, 0);
     view.classList.remove("entra");
     void view.offsetWidth; // reinicia la animación
@@ -505,10 +523,10 @@ function AuthShell(mode, inner) {
         <img src="${logo}" alt="" />
         <div><h2>Millán Academy</h2><p>Academia de porteros</p></div>
       </div>
-      <div class="auth-tabs">
+      ${mode === "nueva" ? "" : `<div class="auth-tabs">
         <button type="button" id="tabLogin" class="${mode === "login" ? "on" : ""}" aria-pressed="${mode === "login"}">Iniciar sesión</button>
         <button type="button" id="tabSignup" class="${mode === "signup" ? "on" : ""}" aria-pressed="${mode === "signup"}">Crear cuenta</button>
-      </div>
+      </div>`}
       ${inner}
       <p class="auth-ayuda">¿No te deja entrar? <a href="diagnostico.html">Revisar mi conexión</a></p>
     </div>
@@ -523,11 +541,107 @@ function LoginView(errorMsg, infoMsg) {
         <div class="field"><label>Correo</label><input name="email" type="email" required autocomplete="username" /></div>
         <div class="field"><label>Contraseña</label><input name="password" type="password" required autocomplete="current-password" /></div>
         <button class="btn btn-primary btn-sm" type="submit" style="width:100%;">Entrar</button>
+        <p class="auth-olvide"><a href="#/recuperar">¿Olvidaste tu contraseña?</a></p>
       </form>`);
 }
 
+/* ---------------- recuperar contraseña ---------------- */
+const avisoAuth = (texto, mal) => texto ? `<div class="mp-note" role="status" style="${mal ? "border-color:var(--crit);background:var(--crit-soft);" : ""}margin-bottom:16px;">${esc(texto)}</div>` : "";
+
+function errorContrasena(error) {
+  const m = error.message || "";
+  if (/load failed|failed to fetch|networkerror|network request failed/i.test(m)) return "No pudimos conectar con el servidor. Revisa tu señal o tu wifi e intenta de nuevo.";
+  if (error.status === 429 || /rate limit|security purposes/i.test(m)) return "Ya pediste un correo hace poco. Espera unos minutos y vuelve a intentar.";
+  if (/different from the old/i.test(m)) return "Esa ya es tu contraseña. Escribe una distinta.";
+  if (/at least|weak/i.test(m)) return "Esa contraseña es muy débil. Usa una más larga, con letras y números.";
+  if (/session|jwt|expired/i.test(m)) return "El enlace ya venció. Cancela y pide otro correo.";
+  return "No se pudo completar. Intenta de nuevo en un momento.";
+}
+
+// paso 1: pide el correo con el enlace
+function showRecuperar(errorMsg, correo = document.querySelector("#authForm [name=email]")?.value || "") {
+  pageTitle.textContent = "Recuperar contraseña";
+  view.style.maxWidth = "none"; view.style.padding = "0";
+  view.innerHTML = AuthShell("login", `
+      ${avisoAuth(errorMsg, true)}
+      <h3 class="auth-titulo">Recupera tu contraseña</h3>
+      <p class="auth-texto">Escribe el correo de tu cuenta y te mandamos un enlace para poner una nueva.</p>
+      <form id="recuperarForm">
+        <div class="field"><label for="recCorreo">Correo</label><input id="recCorreo" name="email" type="email" required autocomplete="username" value="${esc(correo)}" /></div>
+        <button class="btn btn-primary btn-sm" type="submit" style="width:100%;">Enviar enlace</button>
+      </form>
+      <p class="auth-olvide"><a href="#/login">Volver a iniciar sesión</a></p>`);
+  wireAuthForms();
+  document.getElementById("recuperarForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const boton = e.target.querySelector("button"), email = e.target.email.value.trim();
+    boton.disabled = true; boton.textContent = "Enviando…";
+    // siempre a la web: el enlace se abre en el navegador, también si lo pidió desde la app
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: "https://millanacademy.com/app/" });
+    if (currentPath() !== "/recuperar") return; // ya se fue a otra pantalla
+    if (error) { showRecuperar(errorContrasena(error), email); return; }
+    // no se dice si el correo existe o no: así nadie puede averiguar quién tiene cuenta
+    showLogin(null, `Si ${email} tiene una cuenta, le llega un correo con el enlace. Revisa también la carpeta de spam. Después de cambiarla, entra aquí con la nueva.`);
+  });
+}
+
+// paso 2: abrió el enlace del correo
+function showNuevaContrasena(errorMsg) {
+  pageTitle.textContent = "Nueva contraseña";
+  view.style.maxWidth = "none"; view.style.padding = "0";
+  view.innerHTML = AuthShell("nueva", `
+      ${avisoAuth(errorMsg, true)}
+      <h3 class="auth-titulo">Pon tu nueva contraseña</h3>
+      <p class="auth-texto">Para la cuenta ${esc(session.user.email)}.</p>
+      <form id="nuevaForm">
+        <input type="text" name="usuario" autocomplete="username" value="${esc(session.user.email)}" hidden />
+        <div class="field"><label for="nueva1">Contraseña nueva</label><input id="nueva1" name="password" type="password" required minlength="6" autocomplete="new-password" /></div>
+        <div class="field"><label for="nueva2">Repítela</label><input id="nueva2" name="repetida" type="password" required minlength="6" autocomplete="new-password" /></div>
+        <button class="btn btn-primary btn-sm" type="submit" style="width:100%;">Guardar contraseña</button>
+      </form>
+      <p class="auth-olvide"><button type="button" class="link" id="cancelarNueva">Cancelar</button></p>`);
+  document.getElementById("cancelarNueva").addEventListener("click", async () => {
+    recuperando = false;
+    await sb.auth.signOut({ scope: "local" });
+    session = null;
+    location.hash = "#/login"; route();
+  });
+  document.getElementById("nuevaForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, boton = f.querySelector("button[type=submit]");
+    if (f.password.value !== f.repetida.value) { showNuevaContrasena("Las dos contraseñas no son iguales. Escríbelas de nuevo."); return; }
+    boton.disabled = true; boton.textContent = "Guardando…";
+    const { error } = await sb.auth.updateUser({ password: f.password.value });
+    if (error) { showNuevaContrasena(errorContrasena(error)); return; }
+    recuperando = false;
+    toast("Contraseña guardada");
+    location.hash = "#/"; route();
+  });
+}
+
+// clase pedida en la página sin cuenta (la guarda assets/js/reservar.js)
+function reservaPendiente() {
+  try {
+    const r = JSON.parse(localStorage.getItem("ma_reserva") || "null");
+    return r && r.token && Date.now() - r.cuando < 60 * 86400000 ? r : null;
+  } catch { return null; }
+}
+async function ligarReserva() {
+  const r = reservaPendiente();
+  if (!r) return;
+  if (!esAlumno()) return; // un profe o dueño probando la página: no es suya
+  const { data, error } = await sb.rpc("ligar_solicitud", { p_token: r.token });
+  if (error) { console.warn("No se pudo ligar la reserva:", error.message); return; } // se intenta otra vez al volver a entrar
+  localStorage.removeItem("ma_reserva");
+  if (data) await Store.refrescar();
+}
+
 function SignupView(errorMsg) {
+  const reserva = reservaPendiente();
+  const profe = !reserva && currentFullPath().includes("rol=profe"); // enlace "Soy profe" de la página
+  const val = (v) => v ? `value="${esc(v)}"` : "";
   return AuthShell("signup", `
+      ${reserva && !errorMsg ? avisoAuth(`Listo, ya recibimos la clase de prueba de ${reserva.nombre}. Crea tu cuenta para ver cuándo la confirman.`) : ""}
       ${errorMsg ? `<div class="mp-note" style="border-color:var(--crit);background:var(--crit-soft);margin-bottom:16px;">${esc(errorMsg)}</div>` : ""}
       <form id="authForm">
         <div class="field"><label>Nombre completo</label><input name="nombre" required /></div>
@@ -539,17 +653,17 @@ function SignupView(errorMsg) {
             c.querySelector('label').textContent = this.value === 'dueño' ? 'Código de dueño' : 'Código de profe';
             c.querySelector('small').textContent = 'Te lo da el dueño de la academia. Sin este código no se puede crear la cuenta.';">
             <option value="alumno">Alumno o papá/mamá</option>
-            <option value="profe">Profe</option>
+            <option value="profe" ${profe ? "selected" : ""}>Profe</option>
             <option value="dueño">Dueño</option>
           </select>
         </div>
-        <div class="field codigo-extra" hidden>
+        <div class="field codigo-extra" ${profe ? "" : "hidden"}>
           <label>Código de profe</label>
-          <input name="codigo" autocomplete="off" />
+          <input name="codigo" autocomplete="off" ${profe ? "required" : ""} />
           <small style="display:block;margin-top:6px;font-size:.74rem;color:var(--muted);">Te lo da el dueño de la academia. Sin este código no se puede crear la cuenta.</small>
         </div>
-        <div class="field"><label>Correo</label><input name="email" type="email" required autocomplete="username" /></div>
-        <div class="field"><label>Teléfono (opcional)</label><input name="telefono" type="tel" placeholder="+52 55 0000 0000" autocomplete="tel" /></div>
+        <div class="field"><label>Correo</label><input name="email" type="email" required autocomplete="username" ${val(reserva?.correo)} /></div>
+        <div class="field"><label>Teléfono (opcional)</label><input name="telefono" type="tel" ${val(reserva?.telefono)} placeholder="+52 55 0000 0000" autocomplete="tel" /></div>
         <div class="field"><label>País (opcional)</label><input name="pais" placeholder="México" autocomplete="country-name" /></div>
         <div class="field"><label>Contraseña</label><input name="password" type="password" required minlength="6" autocomplete="new-password" /></div>
         <button class="btn btn-primary btn-sm" type="submit" style="width:100%;">Crear cuenta</button>
@@ -632,7 +746,8 @@ function wireAuthForms() {
             : sinRed ? "No pudimos conectar con el servidor. Revisa tu señal o tu wifi y vuelve a tocar Entrar."
             : error.message);
         } else {
-          location.hash = "#/"; // mismo motivo que arriba
+          location.hash = "#" + (paseTrasEntrar || "/"); // mismo motivo que arriba
+          paseTrasEntrar = null;
         }
       }
     } finally {
@@ -642,6 +757,7 @@ function wireAuthForms() {
 }
 
 async function route() {
+  if (!sesionLista) return; // init() llama a route() en cuanto la tiene
   const path = currentPath();
   const side = document.querySelector(".side");
   const eyebrow = document.getElementById("topbarEyebrow");
@@ -652,9 +768,25 @@ async function route() {
     side.style.display = "none";
     ocultarNav();
     if (eyebrow) eyebrow.textContent = "Millán Academy";
-    if (path === "/registro") showSignup(); else showLogin();
+    if (path.startsWith("/pase/")) paseTrasEntrar = path; // escaneó un pase sin sesión: vuelve a él al entrar
+    if (path === "/registro") showSignup();
+    else if (path === "/recuperar") showRecuperar();
+    else if (enlaceCorreo && !avisoEnlace) {
+      avisoEnlace = true; // una sola vez: el enlace del correo no sirvió
+      history.replaceState(null, "", "#/recuperar");
+      showRecuperar("Ese enlace ya venció o ya se usó. Escribe tu correo y te mandamos otro.", "");
+    } else showLogin();
     return;
   }
+
+  if (recuperando) {
+    side.style.display = "none";
+    ocultarNav();
+    if (eyebrow) eyebrow.textContent = "Millán Academy";
+    showNuevaContrasena();
+    return;
+  }
+  if (path === "/recuperar") { location.hash = "#/"; return; } // ya entró: no hay nada que recuperar
 
   // ya tiene sesión pero quiere entrar a login/registro: seguro quiere
   // probar u obtener OTRA cuenta. Antes esto solo rebotaba al panel sin
@@ -691,6 +823,9 @@ async function route() {
   }
   await Promise.all([cargarPerfil(), Store.load(usuario)]);
   if (!session || session.user.id !== usuario) return; // cerró sesión mientras cargaba
+
+  await ligarReserva();
+  if (!session || session.user.id !== usuario) return;
 
   if (eyebrow && perfil) {
     const rolLabel = { "dueño": "Dueño", "profe": "Profe", "alumno": "Alumno / papá" }[perfil.rol] || perfil.rol;
@@ -863,9 +998,13 @@ async function revisarAvisosPagos() {
 async function init() {
   const { data } = await sb.auth.getSession();
   session = data.session;
+  sesionLista = true;
   sb.auth.onAuthStateChange((_event, newSession) => {
     const cambio = (newSession?.user?.id || null) !== (session?.user?.id || null);
     session = newSession;
+    // la sesión se abrió en otra pestaña (ej. el enlace del correo) mientras esta
+    // estaba en la entrada: se pasa al panel. Con route() la cerraría en las dos.
+    if (cambio && newSession && !autenticando && ["/login", "/registro"].includes(currentPath())) { location.hash = "#/"; return; }
     if (cambio) route();
   });
   const logoutBtn = document.getElementById("logoutBtn");
@@ -969,7 +1108,7 @@ function solicitudRow(s) {
     <div class="row-card">
       <div class="grow">
         <div class="row-title">${esc(s.nombre)} · ${s.edad} años</div>
-        <div class="row-sub">${esc(s.pais)} (${esc(s.zona)}) · pidió sede ${esc(s.sede)}</div>
+        <div class="row-sub">${[s.pais && `${s.pais}${s.zona ? ` (${s.zona})` : ""}`, s.telefono, `pidió sede ${s.sede}`].filter(Boolean).map(esc).join(" · ")}</div>
       </div>
       ${estadoBadge(s.estado)}
     </div>`;
@@ -1060,6 +1199,7 @@ function resumenAlumno(a) {
         ${a.habitosPremium || !EN_APP_IPHONE ? `<a class="btn btn-primary btn-sm" href="#/evidencias">${icon("i-task")} ${a.habitosPremium ? "Subir hábito" : "Hábitos Premium"}</a>` : ""}
         <a class="btn btn-ghost btn-sm" href="#/alumnos/${a.id}">Ver reportes y ficha</a>
         <a class="btn btn-ghost btn-sm" href="#/pagos">Mi suscripción</a>
+        <a class="btn btn-ghost btn-sm" href="#/credencial/${a.id}">Credencial</a>
       </div>
     </div>`;
 }
@@ -1097,6 +1237,7 @@ function MiSuscripcion() {
       <div class="block">
         <div class="block-head"><h3>${esc(a.nombre)}</h3>${badge(sus.texto, sus.kind)}</div>
         <p style="font-size:.86rem;color:var(--muted);margin-bottom:14px;">${esc(sus.detalle)}</p>
+        ${sus.vence ? `<a class="btn btn-ghost btn-sm" style="margin-bottom:14px;" href="#/credencial/${a.id}">Ver credencial</a>` : ""}
         ${declararFecha}
         ${avisoPago}
         <div class="card scrollx">
@@ -1111,6 +1252,119 @@ function MiSuscripcion() {
         </div>
       </div>`;
   }).join("") + PlanesPago();
+}
+
+/* ---------------- credencial y Apple Wallet ---------------- */
+// Todo lo arma la función wallet-pase (estado, folio, foto y QR), con la
+// misma cuenta que fechaVencimiento: así la credencial de la app, el pase
+// de Wallet y lo que ve el profe al escanear dicen siempre lo mismo.
+const credenciales = {}; // por alumno: lo que respondió wallet-pase, o { error }
+let paseLeido = null;
+
+async function pedirWallet(cuerpo) {
+  const { data, error } = await sb.functions.invoke("wallet-pase", { body: cuerpo });
+  const motivo = data?.message || (await error?.context?.json?.().catch(() => null))?.message;
+  if (error || !data?.success) throw Object.assign(new Error(motivo || "No se pudo cargar. Revisa tu conexión e intenta de nuevo."), { claro: true });
+  return data;
+}
+async function cargarCredencial(id) {
+  try { credenciales[id] = await pedirWallet({ accion: "credencial", alumnoId: id }); }
+  catch (err) { credenciales[id] = { error: err.message }; }
+  if (currentPath() === `/credencial/${id}`) render();
+}
+async function cargarPase(qr) {
+  paseLeido = null;
+  let leido;
+  try { leido = await pedirWallet({ accion: "escanear", qr }); }
+  catch (err) { leido = { error: err.message }; }
+  if (currentPath() !== `/pase/${qr}`) return; // ya abrió otro pase u otra pantalla
+  paseLeido = leido;
+  render();
+}
+
+// Apple Wallet solo existe en iPhone (en iPad y Mac el pase no se puede usar igual)
+const ES_IPHONE = window.Capacitor?.getPlatform?.() === "ios" || /iPhone|iPod/.test(navigator.userAgent);
+const ESTADO_PASE = { vigente: "Vigente", vencido: "Vencido", baja: "De baja" };
+
+function Credencial(id) {
+  const a = Store.alumno(id);
+  if (!a) return `<div class="empty">No encontramos este alumno. <a href="#/" style="color:var(--accent-2)">Volver al panel</a>.</div>`;
+  const volver = `<a href="#/${esStaff() ? `alumnos/${a.id}` : "pagos"}" class="volver-cred">${icon("i-back")} ${esStaff() ? "Volver a la ficha" : "Mi suscripción"}</a>`;
+  const d = credenciales[id];
+  if (!d) return `${volver}<div class="empty">Cargando la credencial…</div>`;
+  if (d.error) return `${volver}<div class="empty">${esc(d.error)} <button type="button" class="link" data-action="recargar-credencial" data-id="${a.id}">Reintentar</button></div>`;
+  const c = d.credencial;
+  if (!c) return `${volver}<div class="empty">La credencial aparece cuando ${esc(a.nombre)} tenga su fecha límite de pago o su primer pago registrado.${esAlumno() ? ` <a href="#/pagos" style="color:var(--accent-2)">Ir a Mi suscripción</a>.` : ""}</div>`;
+  const vigente = c.estado === "vigente";
+  const dato = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+  return `
+    ${volver}
+    <div class="cred-zona">
+      <article class="credencial ${vigente ? "" : "vencida"}" aria-label="Credencial de ${esc(c.nombre)}">
+        <header><img src="../assets/img/wallet/logo${vigente ? "" : "-gris"}@2x.png" alt="" /><b>Millán Academy</b>
+          <p><span>${esc(c.mes)}</span><strong>${ESTADO_PASE[c.estado]}</strong></p></header>
+        <div class="cred-quien"><div><span>Portero</span><h3>${esc(c.nombre)}</h3></div>
+          ${d.foto ? `<img src="${esc(d.foto)}" alt="Foto de ${esc(c.nombre)}" />` : ""}</div>
+        <dl>${dato(vigente ? "Válido hasta" : "Venció el", c.venceTexto)}${dato("Sede", c.sede)}${vigente
+          ? dato("División", c.division) + dato("Plan", c.plan)
+          : c.estado === "vencido" ? dato("Para renovarlo", "Paga en la app") : ""}</dl>
+        <figure><svg viewBox="-2 -2 ${d.qr.lado + 4} ${d.qr.lado + 4}" shape-rendering="crispEdges" role="img" aria-label="Código QR de la credencial"><path d="${esc(d.qr.d)}" /></svg>
+          <figcaption>${esc(c.folio)}</figcaption></figure>
+      </article>
+      <div class="cred-lado">
+        ${d.wallet && ES_IPHONE ? `
+          <button type="button" class="btn btn-primary" data-action="agregar-wallet" data-id="${a.id}">Agregar a Apple Wallet</button>
+          <p class="row-sub">Se abre Safari para guardarla. Se actualiza sola cuando pagas o cuando se vence.</p>`
+        : d.wallet ? `<p class="row-sub">Para guardarla en Apple Wallet, abre esta página en un iPhone. En cualquier otro teléfono, enseña esta pantalla.</p>`
+        : `<p class="row-sub">Enseña esta pantalla cuando el profe te pida la credencial.</p>`}
+        <form data-action="foto-credencial" data-alumno="${a.id}">
+          <label class="btn btn-ghost btn-sm">${d.foto ? "Cambiar foto" : "Agregar foto del alumno"}
+            <input type="file" accept="image/*" data-foto-credencial="${a.id}" class="solo-lector" /></label>
+          ${d.foto ? `<button type="button" class="link" data-action="borrar-foto-credencial" data-id="${a.id}">Quitar foto</button>` : ""}
+        </form>
+        <p class="row-sub">La foto solo la ven su familia y el personal de la academia.</p>
+      </div>
+    </div>`;
+}
+
+// lo que ve el personal al escanear el QR con la cámara del teléfono
+function PaseEscaneado() {
+  if (!esStaff()) return `<div class="empty">Este código lo revisa el personal de la academia. <a href="#/" style="color:var(--accent-2)">Ir al panel</a>.</div>`;
+  if (!paseLeido) return `<div class="empty">Revisando el pase…</div>`;
+  if (paseLeido.error) return `<div class="empty">${esc(paseLeido.error)}</div>`;
+  const { credencial: c, nombre, foto, alumnoId } = paseLeido;
+  const texto = !c ? "Sin fecha de pago" : ESTADO_PASE[c.estado];
+  return `
+    <div class="pase-leido ${c?.estado === "vigente" ? "vigente" : ""}">
+      <strong>${texto}</strong>
+      ${c ? `<p>${c.estado === "vigente" ? "Válido hasta el" : "Su fecha límite fue el"} ${esc(c.venceTexto)}</p>` : `<p>Todavía no tiene fecha límite ni pagos registrados.</p>`}
+    </div>
+    <div class="ficha-cab">
+      ${foto ? `<img class="pase-foto" src="${esc(foto)}" alt="Foto de ${esc(nombre)}" />` : ""}
+      <div><div class="quien">${esc(nombre)}</div>${c ? `<div class="que">${esc(c.division)}, ${esc(c.sede)}. Folio ${esc(c.folio)}</div>` : ""}</div>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="#/alumnos/${esc(alumnoId)}">Ver ficha</a>`;
+}
+
+// recorta al centro, en cuadro, con las esquinas redondeadas que pide Apple
+function fotoParaPase(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const T = 270, lado = Math.min(img.width, img.height), k = document.createElement("canvas");
+      k.width = k.height = T;
+      const x = k.getContext("2d");
+      x.beginPath(); x.moveTo(24, 0);
+      x.arcTo(T, 0, T, T, 24); x.arcTo(T, T, 0, T, 24); x.arcTo(0, T, 0, 0, 24); x.arcTo(0, 0, T, 0, 24);
+      x.closePath(); x.clip();
+      // en fotos de pie la cara suele ir arriba: se corta más de abajo
+      x.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 4, lado, lado, 0, 0, T, T);
+      URL.revokeObjectURL(url);
+      resolve(k.toDataURL("image/png").split(",")[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("no-image")); };
+    img.src = url;
+  });
 }
 
 /* ---------------- fotos ---------------- */
@@ -2266,6 +2520,62 @@ function alumnosPorSede(sede, alumnos) {
     </div>`;
 }
 
+/* ---------------- contacto ---------------- */
+// 10 dígitos = número de México sin lada de país
+function paraWhatsApp(tel) {
+  const d = String(tel || "").replace(/\D/g, "");
+  return d.length === 10 ? "52" + d : d.length > 10 ? d : "";
+}
+function botonesContacto(tel, correo) {
+  const wa = paraWhatsApp(tel);
+  return `<div class="contacto-botones">
+    ${wa ? `<a class="btn btn-primary btn-sm" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+    ${tel ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(String(tel).replace(/[^\d+]/g, ""))}">Llamar</a>` : ""}
+    ${correo ? `<a class="btn btn-ghost btn-sm" href="mailto:${esc(correo)}">Correo</a>` : ""}
+  </div>`;
+}
+const contactos = {}; // cuentas ligadas por alumno (se piden aparte: traen el correo)
+
+function ContactoAlumno(a) {
+  return `
+    <div class="card contacto" style="margin-bottom:24px;">
+      <h3>Datos de contacto</h3>
+      <div class="contacto-fila">
+        <div><b>${esc(a.telefono || "Sin teléfono")}</b><span>${esc(a.correo || "Sin correo")}</span></div>
+        ${botonesContacto(a.telefono, a.correo)}
+      </div>
+      <div id="contactoCuentas" data-id="${a.id}">${cuentasLigadas(a.id)}</div>
+      <details>
+        <summary class="plegable">Editar teléfono y correo</summary>
+        <form data-action="guardar-contacto" data-alumno="${a.id}" style="margin-top:16px;">
+          <div class="field-row">
+            <div class="field"><label>Teléfono</label><input name="telefono" type="tel" value="${esc(a.telefono)}" /></div>
+            <div class="field"><label>Correo</label><input name="correo" type="email" value="${esc(a.correo)}" /></div>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="submit">Guardar contacto</button>
+        </form>
+      </details>
+    </div>`;
+}
+function cuentasLigadas(id) {
+  const lista = contactos[id];
+  if (!lista) return `<p class="row-sub">Buscando las cuentas ligadas…</p>`;
+  if (lista.error) return `<p class="row-sub">No se pudieron cargar las cuentas ligadas.</p>`;
+  if (!lista.length) return `<p class="row-sub">Ninguna cuenta ligada todavía. Comparte el código de abajo para que se vincule.</p>`;
+  return lista.map((c) => `
+    <div class="contacto-fila">
+      <div><b>${esc(c.nombre || "Cuenta ligada")}</b><span>${esc(c.correo)}</span>${c.telefono || c.pais ? `<span>${esc([c.telefono, c.pais].filter(Boolean).join(", "))}</span>` : ""}</div>
+      ${botonesContacto(c.telefono, c.correo)}
+    </div>`).join("");
+}
+// solo repinta su pedacito: así no borra lo que el dueño esté escribiendo en la ficha
+async function cargarContacto(id) {
+  try { contactos[id] = await Store.contactoDe(id); }
+  catch (err) { console.warn("contacto:", err.message); contactos[id] = { error: true }; }
+  const caja = document.getElementById("contactoCuentas");
+  if (caja?.dataset.id === id) caja.innerHTML = cuentasLigadas(id);
+}
+
 function AlumnoDetail(id) {
   const a = Store.alumno(id);
   if (!a) return `<div class="empty">No encontramos este alumno. <a href="#/${esStaff() ? "alumnos" : ""}" style="color:var(--accent-2)">Volver</a>.</div>`;
@@ -2289,15 +2599,18 @@ function AlumnoDetail(id) {
       <div class="avatar-sm" style="width:56px;height:56px;font-size:1rem;">${esc(a.avatar)}</div>
       <div style="flex:1;min-width:200px;">
         <div class="row-title" style="font-size:1.1rem;">${esc(a.nombre)}</div>
-        <div class="row-sub">${esc(a.categoria)} · ${esc(a.sedes.join(" / "))}${a.coach ? ` · profe ${esc(a.coach)}` : ""} · alta hace ${daysAgo(a.alta)} días</div>
-        ${staff && (a.telefono || a.correo) ? `<div class="row-sub" style="margin-top:4px;">${[a.telefono, a.correo].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
+        <div class="row-sub">${esc(a.categoria || "sin división")} · ${esc(a.sedes.join(" / "))}${a.coach ? ` · profe ${esc(a.coach)}` : ""} · alta hace ${daysAgo(a.alta)} días</div>
+        ${staff && !esDueno() && (a.telefono || a.correo) ? `<div class="row-sub" style="margin-top:4px;">${[a.telefono, a.correo].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
         ${a.tallaPlayera ? `<div class="row-sub">Playera: ${esc(a.tallaPlayera)}</div>` : ""}
       </div>
       <div style="text-align:right;">
         ${badge(sus.texto, sus.kind)}
         ${staff ? `<div class="row-sub" style="margin-top:6px;">${esc(sus.detalle)}</div>` : ""}
+        <a class="btn btn-ghost btn-sm" style="margin-top:10px;" href="#/credencial/${a.id}">Ver credencial</a>
       </div>
     </div>
+
+    ${esDueno() ? ContactoAlumno(a) : ""}
 
     ${staff ? `
     <div class="card" style="margin-bottom:24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
@@ -2726,6 +3039,9 @@ function solicitudFull(s) {
         <div class="row-title">${esc(s.nombre)} · ${s.edad} años · ${esc(s.sede)}</div>
         <div class="row-sub">${[s.telefono || "sin teléfono", [s.pais, s.zona ? `(${s.zona})` : ""].filter(Boolean).join(" "), fmtDate(s.fecha)].filter(Boolean).map(esc).join(" · ")}</div>
         ${s.mensaje ? `<div class="row-sub" style="margin-top:6px;color:var(--ink-soft);">"${esc(s.mensaje)}"</div>` : ""}
+        ${esStaff() && s.correo ? `<div class="row-sub">${esc(s.correo)}</div>` : ""}
+        ${esStaff() && !s.userId ? `<div class="row-sub">La pidió en la página; todavía no crea su cuenta.</div>` : ""}
+        ${esStaff() ? botonesContacto(s.telefono, s.correo) : ""}
       </div>
       ${s.estado === "pendiente" && esStaff() ? `
         <div class="row-actions">
@@ -3659,6 +3975,20 @@ view.addEventListener("change", (e) => {
   render();
 });
 
+view.addEventListener("change", async (e) => {
+  const campo = e.target.closest("[data-foto-credencial]");
+  if (!campo?.files[0]) return;
+  const id = campo.dataset.fotoCredencial;
+  toast("Guardando la foto…");
+  try {
+    credenciales[id] = await pedirWallet({ accion: "guardar-foto", alumnoId: id, png: await fotoParaPase(campo.files[0]) });
+    toast("Foto guardada");
+  } catch (err) {
+    toast(err.claro ? err.message : "No se pudo leer esa foto. Prueba con otra.");
+  }
+  if (currentPath() === `/credencial/${id}`) render();
+});
+
 view.addEventListener("submit", async (e) => {
   const form = e.target.closest("form[data-action]");
   if (!form) return;
@@ -3808,6 +4138,9 @@ view.addEventListener("submit", async (e) => {
       perfil.bio = data.bio.trim();
       if (nuevo?.fotoUrl) perfil.fotoUrl = nuevo.fotoUrl;
       toast("Perfil actualizado");
+    } else if (action === "guardar-contacto") {
+      await Store.guardarContacto(form.dataset.alumno, { telefono: data.telefono.trim(), correo: data.correo.trim() });
+      toast("Contacto guardado");
     } else if (action === "comentar-habito") {
       await Store.comentarEvidencia(form.dataset.id, data.feedback.trim(), perfil.nombre);
       toast("Comentario guardado");
@@ -3845,6 +4178,26 @@ view.addEventListener("click", async (e) => {
       await Store.refrescar();
       render();
       toast(Store.hayDatosSinCargar() ? "Sigue sin conexión — intenta de nuevo en un momento" : "Listo, información actualizada");
+      return;
+    }
+
+    /* ---- credencial ---- */
+    const credBtn = e.target.closest("[data-action='recargar-credencial'],[data-action='borrar-foto-credencial'],[data-action='agregar-wallet']");
+    if (credBtn) {
+      const { id, action } = credBtn.dataset;
+      credBtn.disabled = true;
+      try {
+        if (action === "recargar-credencial") { delete credenciales[id]; render(); await cargarCredencial(id); }
+        else if (action === "agregar-wallet") {
+          // Safari muestra la hoja de Wallet; en la app instalada, Capacitor
+          // manda a Safari cualquier dirección de fuera (no hace falta código nativo)
+          location.href = (await pedirWallet({ accion: "enlace", alumnoId: id })).url;
+        } else if (confirm("¿Quitar la foto de la credencial?")) {
+          credenciales[id] = await pedirWallet({ accion: "borrar-foto", alumnoId: id });
+          render();
+        }
+      } catch (err) { toast(err.message); }
+      credBtn.disabled = false;
       return;
     }
 
@@ -4033,7 +4386,8 @@ view.addEventListener("click", async (e) => {
           `¿Confirmar de todas formas y dar de alta a otro alumno con el mismo nombre?`
         )) return render();
         const a = await Store.confirmarSolicitud(s);
-        toast(`Clase confirmada — se dio de alta a ${a.nombre} y ya tiene acceso a la app`);
+        toast(a.conCuenta ? `Clase confirmada: ${a.nombre} ya tiene acceso a la app`
+          : `Clase confirmada: ${a.nombre} quedó de alta. Avísale el día y la hora; su cuenta se liga cuando la cree`);
       } else {
         await Store.actualizarSolicitud(solicitudBtn.dataset.id, solicitudBtn.dataset.estado);
         toast("Solicitud rechazada");
@@ -4067,6 +4421,9 @@ view.addEventListener("click", async (e) => {
     const eliminarBtn = e.target.closest("[data-action='eliminar-alumno']");
     if (eliminarBtn) {
       if (!confirm(`Esto borra a ${eliminarBtn.dataset.nombre} y todo su historial (reportes, asistencia, evidencias). No se puede deshacer. ¿Seguro?`)) return;
+      // la foto de su credencial no se borra en cascada: primero la foto. Si
+      // falla (o wallet-pase todavía no está publicada), no detiene el borrado
+      await pedirWallet({ accion: "borrar-foto", alumnoId: eliminarBtn.dataset.id }).catch((err) => console.warn("No se pudo borrar la foto:", err.message));
       await Store.eliminarAlumno(eliminarBtn.dataset.id);
       toast(`${eliminarBtn.dataset.nombre} eliminado`);
       render();

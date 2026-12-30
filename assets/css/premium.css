@@ -217,8 +217,10 @@ body:has(.auth){background:var(--bg);}
 .auth-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin-bottom:24px;}
 .auth-tabs button{min-height:50px;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-1px;color:#9AA399;font:600 1rem var(--body);cursor:pointer;}
 .auth-tabs .on{color:var(--ink);border-bottom-color:var(--cal);} .auth-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
-.auth #authForm button[type="submit"]{font-size:1rem;min-height:52px;}
+.auth form button[type="submit"]{font-size:1rem;min-height:52px;}
 .auth-ayuda,.auth small,.auth #authForm p{font-size:.88rem !important;}
+.auth-olvide{text-align:center;margin-top:6px;} .auth-olvide a,.auth-olvide .link{display:inline-block;padding:12px;color:var(--accent-2);font-size:.95rem;}
+.auth-titulo{font-size:1.4rem;margin-bottom:8px;} .auth-texto{margin-bottom:22px;font-size:1rem;overflow-wrap:anywhere;}
 
 @media (max-width:900px){
   .auth{display:block;min-height:0;}
@@ -256,3 +258,38 @@ body:has(.auth){background:var(--bg);}
 .view p[style*="font-size:.8"]{font-size:.95rem !important;}
 @media (max-width:900px){.renglon .hora{min-width:78px;} .renglon.sigue .hora{font-size:2.2rem;}}
 @media (min-width:901px){.auth-escena{position:sticky;top:0;height:100dvh;}}
+
+/* credencial del alumno (la misma que se guarda en Apple Wallet) */
+.volver-cred{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:.92rem;color:#9AA399;margin-bottom:10px;}
+.volver-cred svg{width:16px;height:16px;}
+.cred-zona{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;}
+.credencial{--et:var(--accent);width:100%;max-width:360px;padding:18px;border-radius:14px;background:#0A0C0A;border:1px solid rgba(255,255,255,.16);color:#fff;}
+.credencial.vencida{--et:#FFB48A;background:#4A4D49;}
+.credencial header{display:flex;align-items:center;gap:10px;}
+.credencial header img{width:40px;height:40px;}
+.credencial header p{margin:0 0 0 auto;text-align:right;}
+.credencial header span,.credencial .cred-quien span,.credencial dt{display:block;font-size:.8rem;font-weight:600;color:var(--et);line-height:1.35;}
+.credencial header strong{font-family:var(--display);font-size:1.2rem;line-height:1.1;}
+.cred-quien{display:flex;justify-content:space-between;gap:14px;margin-top:22px;}
+.cred-quien h3{font-size:1.7rem;line-height:1.08;color:#fff;margin:2px 0 0;overflow-wrap:anywhere;}
+.cred-quien img{width:90px;height:90px;flex:none;border-radius:8px;object-fit:cover;}
+.credencial dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:20px 0 0;}
+.credencial dd{margin:0;font-size:1.02rem;}
+.credencial figure{width:176px;margin:24px auto 0;padding:4px 4px 8px;background:#fff;color:#000;border-radius:8px;text-align:center;}
+.view .credencial figure svg{display:block;width:100%;height:auto;fill:#000;stroke:none;}
+.credencial figcaption{font-size:.86rem;line-height:1;}
+.cred-lado{flex:1;min-width:240px;max-width:360px;display:grid;gap:12px;justify-items:start;}
+.cred-lado form{display:flex;align-items:center;gap:16px;margin-top:14px;}
+.solo-lector{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;}
+label.btn{cursor:pointer;position:relative;} label.btn:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
+.pase-leido{padding:26px 22px;border-radius:8px;background:#FFB48A;color:#1B0F08;margin-bottom:26px;max-width:520px;}
+.pase-leido.vigente{background:var(--accent);color:var(--on-accent);}
+.pase-leido strong{display:block;font-family:var(--display);font-size:clamp(2.6rem,12vw,4rem);line-height:.95;letter-spacing:-.03em;}
+.pase-leido p{margin:10px 0 0;font-size:1.05rem;}
+.pase-foto{width:72px;height:72px;border-radius:8px;object-fit:cover;}
+/* datos de contacto en la ficha y en las solicitudes */
+.contacto{display:grid;gap:14px;} .contacto h3{font-size:1.1rem;}
+.contacto-fila{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line);}
+.contacto-fila b{display:block;color:var(--ink);font-size:1.05rem;font-weight:600;} .contacto-fila span{display:block;overflow-wrap:anywhere;}
+#contactoCuentas{display:grid;gap:14px;}
+.contacto-botones{display:flex;flex-wrap:wrap;gap:8px;} .row-card .contacto-botones{margin-top:12px;}

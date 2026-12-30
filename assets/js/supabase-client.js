@@ -66,6 +66,13 @@ async function fetchConReintento(url, opciones = {}) {
   }
 }
 
+// El enlace de "olvidé mi contraseña" llega como #access_token=…&type=recovery
+// (o #error=… si ya venció o ya se usó). Se anota antes de crear el cliente
+// porque el SDK toma la sesión de ahí y borra el hash en cuanto arranca.
+const hashInicial = new URLSearchParams(location.hash.slice(1));
+export const enlaceCorreo = hashInicial.get("type") === "recovery" && hashInicial.has("access_token") ? "recuperar"
+  : hashInicial.has("error_code") || hashInicial.has("error_description") ? "vencido" : null;
+
 export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { lock: candadoSesion },
   global: { fetch: fetchConReintento },

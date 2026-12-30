@@ -149,9 +149,10 @@
     campo("pais").textContent = t.dataset.pais;
     campo("nombre").textContent = nombre;
     campo("zona").textContent = t.dataset.zona;
-    // en la app solo se reserva en Polanco y Metepec; las demás se preguntan por correo
+    // solo se reserva en Polanco y Metepec; las demás se preguntan por correo
     campo("principal").textContent = enMexico ? "Reservar clase de prueba" : "Preguntar por esta sede";
-    campo("principal").href = enMexico ? "app/#/clases-prueba"
+    campo("principal").dataset.reservar = enMexico ? nombre : "";
+    campo("principal").href = enMexico ? "#reservar"
       : "mailto:millanacademymx@gmail.com?subject=" + encodeURIComponent("Informes de la sede " + nombre);
     campo("mapa").hidden = !enMexico;
     campo("mapa").href = "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lon;

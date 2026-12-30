@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Chakra+Petch:wght@500;600;700&display=swap" />
-<link rel="stylesheet" href="assets/css/brand.css?v=65" />
-<link rel="stylesheet" href="assets/css/sitio.css?v=65" />
+<link rel="stylesheet" href="assets/css/brand.css?v=66" />
+<link rel="stylesheet" href="assets/css/sitio.css?v=66" />
 </head>
 <body>
 
@@ -31,8 +31,8 @@
       </div>
       <div class="auth-actions">
         <a class="btn btn-ghost btn-sm" data-auth="out" href="app/#/login">Iniciar sesión</a>
-        <a class="btn btn-primary btn-sm" data-auth="out" href="app/#/registro">Crear cuenta</a>
-        <a class="btn btn-primary btn-sm" data-auth="in" href="app/" hidden>Ir a mi panel</a>
+        <a class="btn btn-ghost btn-sm" data-auth="in" href="app/" hidden>Ir a mi panel</a>
+        <a class="btn btn-primary btn-sm" href="#reservar">Reservar clase</a>
       </div>
     </nav>
   </div>
@@ -63,16 +63,9 @@
           mentalidad de élite y formación humana, en México y Estados Unidos.
         </p>
         <div class="hero-ctas">
-          <a class="btn btn-primary" href="app/#/clases-prueba">Reservar clase de prueba</a>
-          <a class="btn btn-ghost" data-auth="out" href="app/#/registro">Crear cuenta</a>
-          <a class="btn btn-ghost" data-auth="out" href="app/#/login">Iniciar sesión</a>
-          <a class="btn btn-ghost" data-auth="in" href="app/" hidden>Ir a mi panel</a>
+          <a class="btn btn-primary" href="#reservar">Reservar clase de prueba</a>
+          <a class="btn btn-ghost" href="tel:+527222404771">Llamar a la academia</a>
         </div>
-        <p class="hero-note">
-          Con tu cuenta reservas clases de prueba, te inscribes, subes tus evidencias
-          de entrenamiento y ves tus reportes y tu suscripción.
-          <a href="#historia">Conocer la academia ↓</a>
-        </p>
         <dl class="hero-contact">
           <div><dt>Teléfono</dt><dd><a href="tel:+527222404771">+52 722 240 4771</a></dd></div>
           <div><dt>Instagram</dt><dd><a href="https://www.instagram.com/millanacademy/" target="_blank" rel="noopener">@millanacademy</a></dd></div>
@@ -82,25 +75,38 @@
     </div>
   </section>
 
-  <section class="cta-final section-bg" style="padding:40px 0;border-top:0;--bg-photo:url('/assets/img/gallery/m/campeones.webp');--bg-photo-pos:center 25%;">
-    <div class="mesh" aria-hidden="true">
-      <svg viewBox="0 0 1200 400" width="1200" height="400" style="left:50%;top:-120px;transform:translateX(-50%);">
-        <g fill="none" stroke="#7CC26B" stroke-width="1">
-          <circle cx="600" cy="260" r="140" opacity=".3"/>
-          <circle cx="600" cy="260" r="230" opacity=".2"/>
-          <circle cx="600" cy="260" r="320" opacity=".14"/>
-          <circle cx="600" cy="260" r="410" opacity=".08"/>
-        </g>
-      </svg>
-    </div>
-    <div class="wrap">
-      <span class="pill outline">Inscríbete hoy</span>
-      <h2 style="margin-top:16px;font-size:clamp(1.4rem,1.1rem + 1.4vw,2rem);">El talento de tu hijo merece una oportunidad real</h2>
-      <p>No esperes a que lo descubran: ayúdale a construir su camino desde hoy.</p>
-      <div class="hero-ctas">
-        <a class="btn btn-primary" href="app/#/clases-prueba">Reservar clase de prueba</a>
-        <a class="btn btn-ghost" href="#planes">Inscribirme ahora</a>
+  <section id="reservar" class="section-bg" style="--bg-photo:url('/assets/img/gallery/m/campeones.webp');--bg-photo-pos:center 25%;">
+    <div class="wrap reservar">
+      <div>
+        <span class="pill outline">Inscríbete hoy</span>
+        <h2>El talento de tu hijo merece una oportunidad real</h2>
+        <p class="reservar-lede">No esperes a que lo descubran: ayúdale a construir su camino desde hoy.</p>
+        <ol class="pasos">
+          <li><b>Reserva</b><span>Déjanos sus datos. No necesitas cuenta.</span></li>
+          <li><b>Te confirmamos</b><span>La academia te contacta para acordar día y hora.</span></li>
+          <li><b>A la cancha</b><span>Entrena con nosotros y sigue sus avances desde la app.</span></li>
+        </ol>
       </div>
+      <form class="card reservar-form" id="reservarForm" novalidate>
+        <h3>Reserva su clase de prueba</h3>
+        <p class="aviso" id="reservarAviso" role="alert" hidden></p>
+        <div class="field"><label for="resNombre">Nombre del jugador</label><input id="resNombre" name="nombre" required maxlength="100" autocomplete="off" /></div>
+        <div class="reservar-par">
+          <div class="field"><label for="resEdad">Edad</label><input id="resEdad" name="edad" type="number" inputmode="numeric" min="4" max="23" required /></div>
+          <div class="field"><label for="resTel">Tu teléfono</label><input id="resTel" name="telefono" type="tel" required maxlength="30" autocomplete="tel" /></div>
+        </div>
+        <fieldset>
+          <legend>Sede</legend>
+          <label><input type="radio" name="sede" value="Polanco" checked /><span>Polanco</span></label>
+          <label><input type="radio" name="sede" value="Metepec" /><span>Metepec</span></label>
+        </fieldset>
+        <div class="field"><label for="resCorreo">Tu correo (opcional)</label><input id="resCorreo" name="correo" type="email" maxlength="200" autocomplete="email" /></div>
+        <details><summary>Agregar un mensaje</summary>
+          <div class="field"><label for="resMensaje">Mensaje</label><textarea id="resMensaje" name="mensaje" maxlength="1000"></textarea></div></details>
+        <input class="trampa" name="sitio" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <button class="btn btn-primary" type="submit">Reservar clase</button>
+        <p class="reservar-nota">Usamos tus datos solo para contactarte sobre la clase. <a href="privacidad/">Aviso de privacidad</a></p>
+      </form>
     </div>
   </section>
 
@@ -225,8 +231,8 @@
         <span class="eyebrow">Planes y precios</span>
         <h2>Elige tu sede y tu duración</h2>
         <p style="margin-top:14px;font-size:.94rem;color:var(--ink-soft);">
-          Reserva tu clase de prueba o crea tu cuenta y te mostramos los precios
-          y planes completos de cada sede.
+          Reserva tu clase de prueba y te damos los precios y planes completos
+          de cada sede.
         </p>
       </div>
       <div class="planes-grid" id="planesGrid"><!-- inyectado por planes.js (sin precios) --></div>
@@ -267,7 +273,7 @@
               <div><dt>Tel.</dt><dd><a href="tel:+527222404771">+52 722 240 4771</a></dd></div>
             </dl>
             <div class="hero-ctas">
-              <a class="btn btn-primary" data-sede="principal" href="app/#/clases-prueba">Reservar clase de prueba</a>
+              <a class="btn btn-primary" data-sede="principal" data-reservar="Polanco" href="#reservar">Reservar clase de prueba</a>
               <a class="btn btn-ghost" data-sede="mapa" href="https://www.google.com/maps/dir/?api=1&amp;destination=19.4336,-99.1904" target="_blank" rel="noopener">Cómo llegar <span aria-hidden="true">↗</span></a>
             </div>
           </div>
@@ -317,6 +323,26 @@
       </p>
     </div>
   </section>
+
+  <section id="preguntas" class="section-bg" style="--bg-photo:url('/assets/img/gallery/m/calentamiento.webp');--bg-photo-pos:center 70%;">
+    <div class="wrap preguntas">
+      <div>
+        <h2>Lo que más nos preguntan</h2>
+        <p>¿Tienes otra duda? Llámanos o escríbenos.</p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="tel:+527222404771">+52 722 240 4771</a>
+          <a class="btn btn-ghost" href="mailto:millanacademymx@gmail.com">Mandar correo</a>
+        </div>
+      </div>
+      <div class="preguntas-lista">
+        <details open><summary>¿Desde qué edad pueden entrar?</summary><p>De 4 a 23 años. Los grupos se arman por división.</p></details>
+        <details><summary>¿Qué días y a qué hora entrenan?</summary><p>Martes, miércoles y viernes, de 7 a 10 de la noche. El horario exacto de la clase de prueba se acuerda contigo.</p></details>
+        <details><summary>¿Qué divisiones hay en cada sede?</summary><p>En Metepec, de 1ra a 4ta división. En Polanco, 1ra y 2da.</p></details>
+        <details><summary>¿Puede entrenar en las dos sedes?</summary><p>Sí. Hay un plan que incluye Metepec y Polanco.</p></details>
+        <details><summary>¿Qué pasa después de la clase de prueba?</summary><p>Eliges sede y duración: mensual, 6 meses o anual. Desde la app ves su agenda, sus reportes y sus pagos.</p></details>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer class="site">
@@ -333,7 +359,9 @@
         <a href="#planes">Planes</a>
         <a href="#sedes">Sedes</a>
         <a href="#galeria">Galería</a>
+        <a href="#preguntas">Preguntas</a>
         <a href="app/#/login">Iniciar sesión</a>
+        <a href="app/#/registro?rol=profe">Soy profe</a>
         <a href="privacidad/">Privacidad</a>
       </div>
     </div>
@@ -353,6 +381,12 @@
     </div>
   </div>
 </footer>
+
+<!-- teléfono: reservar y llamar siempre a la mano -->
+<div class="barra-contacto" id="barraContacto">
+  <a class="btn btn-primary" href="#reservar">Reservar clase</a>
+  <a class="btn btn-ghost" href="tel:+527222404771">Llamar</a>
+</div>
 
 <script>
   // Si ya iniciaste sesión en este navegador, los botones de "Iniciar sesión / Crear cuenta"
@@ -374,14 +408,15 @@
   })();
 </script>
 
-<script src="assets/js/globo.js?v=65"></script>
+<script src="assets/js/reservar.js?v=66"></script>
+<script src="assets/js/globo.js?v=66"></script>
 
 <script type="module">
   // Ojo: acá NO se muestran precios a propósito — Millán prefiere que la
   // gente reserve su clase de prueba o cree cuenta primero, y ahí adentro
   // (ya con sesión iniciada) es donde se ven los precios reales y se puede
   // pagar. Los precios completos siguen viviendo en planes.js.
-  import { PLANES } from "./assets/js/planes.js?v=65";
+  import { PLANES } from "./assets/js/planes.js?v=66";
 
   function planCard(plan) {
     return `
@@ -395,7 +430,7 @@
           Disponible ${plan.duraciones.map((d) => d.label.toLowerCase()).join(" · ")}
         </p>
         <a class="btn ${plan.destacado ? "btn-primary" : "btn-ghost"} btn-sm"
-           href="app/#/clases-prueba">
+           href="#reservar" data-reservar="${plan.id === "polanco" ? "Polanco" : "Metepec"}">
           Reservar clase de prueba
         </a>
       </div>`;
